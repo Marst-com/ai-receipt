@@ -1,5 +1,5 @@
 // 찾기: 찾는 것을 쓰거나 분야를 고르면 상위 항목 카드를 보여주고, 고른 것으로 영수증을 만든다.
-import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink, matchQuestion } from './analyze.js';
+import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink, matchQuestion, genrankUrl } from './analyze.js';
 
 const IMAGES = new Set([
   'products-electronics-audio', 'products-electronics-phones', 'products-electronics-wearables',
@@ -36,6 +36,13 @@ export function linkList(links) {
   }));
   return box;
 }
+
+// 데이터가 나온 GenRank.com 페이지로 가는 링크.
+const source = (type, id) => {
+  const box = linkList([{ label: 'GenRank.com 원본 보기', url: genrankUrl(type, id) }]);
+  box.className = 'origin';
+  return box;
+};
 
 export function createBrowse(data, matcher, onReceipt) {
   const $ = (id) => document.getElementById(id);
@@ -138,6 +145,7 @@ export function createBrowse(data, matcher, onReceipt) {
     if (brand.site) {
       box.append(el('h4', '공식 사이트'), linkList([{ label: brand.site, url: `https://${brand.site}` }]));
     }
+    if (brand.slug && !data.demo) box.append(source('e', brand.slug));
     return box;
   }
 
@@ -216,6 +224,7 @@ export function createBrowse(data, matcher, onReceipt) {
       el('h3', 'AI에게 이렇게 물었어요'), chips,
       el('p', `"${current.text}"`, 'asked'), picks,
     );
+    if (current.slug && !data.demo) $('questions').append(source('q', current.slug));
     if (current.sites.length) {
       $('questions').append(el('small', `답이 많이 참고한 곳: ${current.sites.join(', ')}`));
     }
@@ -227,6 +236,13 @@ export function createBrowse(data, matcher, onReceipt) {
     $('cards').replaceChildren(...ordered.slice(0, shown).map((e) => card(category, e)));
     $('cards-title').textContent = category ? `${category.name} · AI 추천 순위` : '';
     $('toolbar').hidden = !category;
+    $('measured').hidden = !category || data.demo;
+    if (category && !data.demo) {
+      $('measured').replaceChildren(
+        el('span', data.weekStart ? `${data.weekStart} 주 측정 · 출처: GenRank.com` : '출처: GenRank.com'),
+        source('c', category.key),
+      );
+    }
     $('analysis').hidden = !category?.analysis;
     $('analysis').replaceChildren(...(category?.analysis ? [
       el('h3', 'AI 분석'),
@@ -286,7 +302,7 @@ export function createBrowse(data, matcher, onReceipt) {
       button.type = 'button';
       button.setAttribute('aria-pressed', c.key === key);
       const first = c.brands.find((b) => b.rank === 1);
-      button.append(picture(c.key, key ? 24 : 64), el('strong', c.name));
+      button.append(picture(c.key, 28), el('strong', c.name));
       if (!key && first) button.append(el('small', `1위 ${data.brands[first.id].name}`));
       button.addEventListener('click', () => {
         choose(c.key === key ? null : c.key);
@@ -322,5 +338,8 @@ export function createBrowse(data, matcher, onReceipt) {
     choose(null);
   });
   renderCategories();
+  // 분야 페이지에서 넘어온 주소(?c=분야)는 바로 연다.
+  const wanted = new URLSearchParams(location.search).get('c');
+  if (data.categories.some((c) => c.key === wanted)) choose(wanted);
   return { refresh: update };
 }

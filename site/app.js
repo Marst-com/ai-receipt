@@ -12,7 +12,8 @@ const added = new Set();
 const removed = new Set();
 let receipt = null;
 let browse;
-let mode = 'browse';
+// 분야 페이지에서 넘어온 주소(?c=분야)만 찾기 화면으로 연다.
+let mode = new URLSearchParams(location.search).has('c') ? 'browse' : 'check';
 
 async function loadData() {
   for (const url of ['data/data.json', 'data/demo.json']) {
@@ -126,7 +127,13 @@ function show(next) {
 }
 
 function showPrices(categoryKey, ids) {
-  const rows = ids.map((id) => ({ name: data.brands[id].name, links: priceLinks(categoryKey, data.brands[id].name) }))
+  // 답변에 빠진 1위를 맨 앞에 둬서, 결과를 본 자리에서 바로 확인할 수 있게 한다.
+  const top = data.categories.find((c) => c.key === categoryKey)?.brands.find((b) => b.rank === 1);
+  const missing = ids.length && top && !ids.includes(String(top.id)) ? [String(top.id)] : [];
+  const rows = [...missing, ...ids].map((id) => ({
+    name: missing.includes(id) ? `빠진 1위 · ${data.brands[id].name}` : data.brands[id].name,
+    links: priceLinks(categoryKey, data.brands[id].name),
+  }))
     .filter((row) => row.links.length);
   if (!rows.length) return;
   const title = document.createElement('h2');
@@ -248,6 +255,7 @@ $('example').disabled = true;
 try {
   data = await loadData();
   matcher = buildMatcher(data.brands);
+  $('status').hidden = true;
   $('demo-banner').hidden = !data.demo;
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));
   $('example').disabled = false;

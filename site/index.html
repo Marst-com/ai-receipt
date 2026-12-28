@@ -7,7 +7,11 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>AI 추천 영수증</title>
+  <title>AI 추천 영수증 — AI가 추천한 것, 사기 전에 확인</title>
+  <meta name="description" content="AI에게 들은 추천에 빠진 1위가 있는지, 몇 개의 AI가 정말 추천하는지 사기 전에 영수증으로 확인하세요.">
+  <meta property="og:title" content="AI 추천 영수증">
+  <meta property="og:description" content="AI가 추천한 것, 사기 전에 영수증으로 확인하세요.">
+  <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og.png">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -21,20 +25,21 @@
   </header>
   <nav class="tabs" aria-label="방식 고르기">
     <div class="wrap">
-      <button type="button" id="tab-browse" aria-pressed="true">찾기</button>
-      <button type="button" id="tab-check" aria-pressed="false">답변 확인</button>
-      <p>"가성비", "학생용"처럼 쓰면 비슷한 AI 질문의 답을 찾아드려요.</p>
+      <button type="button" id="tab-check" aria-pressed="true">답변 확인</button>
+      <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
+      <p>AI 6곳의 주간 추천 데이터예요. 붙여넣은 글은 전송하지 않아요.</p>
     </div>
   </nav>
 
   <main class="wrap">
+    <p class="lead">AI에게 들은 추천, 사기 전에 붙여넣어 보세요. 거기서 빠진 1위를 알려드려요.</p>
     <p id="demo-banner" class="banner" hidden>
       지금은 <strong>가상의 브랜드로 만든 예시 데이터</strong>예요. 실제 판단에 쓰지 마세요.
     </p>
 
-    <div id="check" class="narrow" hidden>
+    <div id="check" class="narrow">
     <section>
-      <label for="answer">AI가 해준 추천 답변을 붙여넣으세요</label>
+      <label for="answer">AI가 해준 추천 답변을 여기에 붙여넣으세요</label>
       <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
                 placeholder="답변 전체를 붙여넣으면 바로 영수증이 나와요."></textarea>
       <div class="row">
@@ -44,7 +49,7 @@
       </div>
       <p class="hint">붙여넣은 글은 이 브라우저 안에서만 분석하고, 전송하거나 저장하지 않아요.</p>
     </section>
-    <p id="status" class="banner" role="status" hidden></p>
+    <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
 
     <section id="unsupported" hidden>
       <h2>아직 다루지 않는 분야예요</h2>
@@ -53,12 +58,13 @@
     </section>
     </div>
 
-    <section id="browse">
+    <section id="browse" hidden>
       <h2 id="cats-title">분야별 AI 추천 1위</h2>
       <ul id="cats" class="tiles"></ul>
       <p id="no-category" hidden>아직 다루지 않는 분야예요.</p>
       <div class="list">
         <h2 id="cards-title"></h2>
+        <div id="measured" class="measured" hidden></div>
         <div id="questions" class="questions" hidden></div>
         <div id="toolbar" class="toolbar" hidden>
           <button type="button" data-sort="rank" aria-pressed="true">AI 추천순</button>
@@ -94,8 +100,9 @@
       <select id="add"></select>
     </section>
 
+    <!--categories-->
     <footer>
-      <p>Source: GenRank.com · 합계와 판정은 이 앱의 계산이에요.</p>
+      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 합계와 판정은 이 앱의 계산이에요.</p>
     </footer>
   </main>
   <script type="module" src="app.js"></script>

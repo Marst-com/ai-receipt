@@ -59,6 +59,7 @@ export async function collect(client, config, log = console.log) {
         const { entity, sources } = await client.get(`/entities/${encodeURIComponent(item.id)}/overview`);
         brands[item.id] = {
           name: item.name,
+          ...(entity.slug && { slug: entity.slug }),
           aliases: aliasList(item.name, entity.aliases, config, item.id),
           ...summarizeSources(sources, entity.website),
           ...summarizeProfile(entity),

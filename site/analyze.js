@@ -247,6 +247,7 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
       : `인식한 브랜드 ${entries.length}개만 검사했어요. 데이터에 없는 이름은 빠져 있어요.`,
     demo: Boolean(data.demo),
     categoryName: category?.name ?? '',
+    genrank: category && !data.demo ? genrankUrl('c', category.key) : '',
     weekStart: data.weekStart,
     sections: [
       { title: 'AI 동의', rows: agreement, note: `분야 답변의 ${Math.round((data.rules.mentionThreshold ?? 0.2) * 100)}% 이상에서 언급` },
@@ -327,3 +328,6 @@ export function matchQuestion(questions = [], query = '') {
   });
   return best;
 }
+
+// 보여주는 데이터가 나온 GenRank.com 페이지. type: c(분야), e(브랜드), q(질문)
+export const genrankUrl = (type, id) => `https://www.genrank.com/ko-kr/${type}/${encodeURIComponent(id)}`;

@@ -51,6 +51,8 @@ jobs:
           path: site/data/data.json
           key: data-${{ github.run_id }}
 
+      - run: node scripts/pages.mjs
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

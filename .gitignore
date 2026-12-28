@@ -5,3 +5,9 @@ node_modules/
 categories.tsv
 samples/
 docs/
+site/c/
+site/e/
+site/q/
+site/og.png
+site/sitemap.xml
+site/robots.txt

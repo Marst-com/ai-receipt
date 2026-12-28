@@ -41,6 +41,6 @@ export async function collectQuestions(client, key) {
   const bySlug = new Map(results.map((r) => [r.question.slug, r]));
   return chosen.flatMap((q) => {
     const summary = bySlug.has(q.slug) ? summarizeResult(bySlug.get(q.slug)) : null;
-    return summary?.picks.length ? [{ text: q.text, ...summary }] : [];
+    return summary?.picks.length ? [{ slug: q.slug, text: q.text, ...summary }] : [];
   });
 }

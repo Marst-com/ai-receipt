@@ -2,7 +2,7 @@
 // 붙여넣은 원문은 이미지에 들어갈 수 없다.
 import { WARNING } from './analyze.js';
 
-const SOURCE = 'Source: GenRank.com · 합계와 판정은 이 앱의 계산';
+const SOURCE = '출처: GenRank.com · 합계와 판정은 이 앱의 계산';
 const DEMO_SOURCE = '가상의 예시 데이터 · 실제 브랜드가 아니에요';
 
 const metaLine = (r) =>
@@ -38,6 +38,13 @@ export function renderReceipt(target, receipt) {
   reasons.append(...receipt.reasons.map((reason) => el('li', reason)));
   target.append(reasons, el('p', WARNING, 'warning'),
     el('p', receipt.demo ? DEMO_SOURCE : SOURCE, 'meta'));
+  if (receipt.genrank) {
+    const link = el('a', 'GenRank.com에서 이 분야 순위 보기', 'meta');
+    link.href = receipt.genrank;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    target.append(link);
+  }
 }
 
 const WIDTH = 360;
