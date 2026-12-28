@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMatcher, findBrands, pickCategory, buildReceipt, VERDICT, priceLinks, maskNoise } from '../site/analyze.js';
+import { buildMatcher, findBrands, pickCategory, buildReceipt, VERDICT, priceLinks, maskNoise, annotate } from '../site/analyze.js';
 import { findCategories } from '../site/analyze.js';
 
 const brands = {
@@ -74,7 +74,7 @@ test('1위가 빠지면 첫 줄과 다시 물을 질문에 이름이 나온다',
   const list = [entry('a', 1, 1, 6), entry('c', 2, 2, 6)];
   const receipt = buildReceipt(data(list), 'coffee', ['c']);
   assert.equal(receipt.headline, '이 답변에 빠진 1위: 모카랩');
-  assert.match(receipt.question, /왜 빠졌는지 알려줘: 모카랩/);
+  assert.match(receipt.question, /모카랩\(분야 1위\)가 상위인데 왜 빠졌는지/);
 });
 
 test('인식한 브랜드가 없으면 첫 줄과 질문이 비어 있다', () => {
@@ -146,4 +146,23 @@ test('찾는 말로 분야를 고른다', () => {
   assert.deepEqual(keys('노트북'), []);
   assert.deepEqual(keys('소니 어때', [1]), ['products-electronics-audio']);
   assert.equal(keys('').length, 2);
+});
+
+test('빨간펜: 처음 나온 자리에만 메모하고 빠진 1위를 적는다', () => {
+  const data = {
+    rules: { rankMove: 3 },
+    brands: { a: { name: '가나' }, b: { name: '다라' } },
+    categories: [{ key: 'products-x', models: 6, brands: [
+      { id: 'b', rank: 1, previousRank: 1, agree: 4 }, { id: 'a', rank: 2, previousRank: 9, agree: 1 },
+    ] }],
+  };
+  const text = '**가나** 추천. 가나 좋아요';
+  const matches = findBrands(text, buildMatcher(data.brands));
+  const result = annotate(data, 'products-x', text, matches, ['a']);
+  const notes = result.parts.filter((p) => p.note);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].note, /6개 중 1개만 자주 추천 · 순위 9위→2위/);
+  assert.match(result.missing, /빠진 1위: 다라/);
+  assert.equal(result.red, 2);
+  assert.equal(result.parts.map((p) => p.text).join(''), '가나 추천. 가나 좋아요');
 });

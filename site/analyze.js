@@ -226,7 +226,7 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
   // 같은 AI에게 이어서 물어볼 질문. 브랜드 이름은 데이터에 있는 것만 쓴다.
   const question = !entries.length ? '' : [
     '방금 추천에 대해 확인하고 싶어.',
-    missing.length && `다음 후보는 왜 빠졌는지 알려줘: ${missing.map((r) => r.label).join(', ')}`,
+    missing.length && `AI 추천 순위(GenRank.com)에서 ${missing.map((r) => `${r.label}(${r.value})`).join(', ')}가 상위인데 왜 빠졌는지 알려줘.`,
     `다음 곳을 추천한 근거를 출처 링크와 함께 알려줘: ${entries.map(nameOf).join(', ')}`,
     '가격과 조건은 어느 공식 페이지에서 확인할 수 있는지 알려줘. 모르면 모른다고 말해줘.',
   ].filter(Boolean).join('\n');
@@ -327,6 +327,51 @@ export function matchQuestion(questions = [], query = '') {
     if (hit > score) [best, score] = [i, hit];
   });
   return best;
+}
+
+// 답변 원문을 조각내고, 브랜드가 처음 나온 자리에 빨간펜 메모를 단다. 데이터에 있는 값만 적는다.
+export function annotate(data, categoryKey, text, matches, selectedIds) {
+  const category = data.categories.find((c) => c.key === categoryKey);
+  const selected = new Set(selectedIds.map(String));
+  // 링크 주소·사진·출처 표시는 가려서 읽기 쉽게 한다. 길이가 같아 위치는 그대로다.
+  const clean = maskNoise(text);
+  const tidy = (s) => s.replace(/\[([^\]\n]*)\]/g, '$1').replace(/\*\*|^#{1,6} */gm, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/\n\s*\n\s*/g, '\n\n');
+  const noted = new Set();
+  const parts = [];
+  let last = 0;
+  let red = 0;
+  for (const m of matches) {
+    const id = m.ids.find((x) => selected.has(String(x)));
+    const entry = category?.brands.find((b) => String(b.id) === String(id));
+    if (!entry) continue;
+    parts.push({ text: tidy(clean.slice(last, m.start)) });
+    last = m.end;
+    const part = { text: clean.slice(m.start, m.end), brand: true };
+    if (!noted.has(String(id))) {
+      noted.add(String(id));
+      const known = entry.agree != null && category.models > 0;
+      const majority = known && entry.agree > category.models / 2;
+      const change = rankChange(entry, data.rules.rankMove);
+      const notes = [!known ? '모델별 데이터 없음'
+        : majority ? `AI ${category.models}개 중 ${entry.agree}개 추천`
+          : `AI ${category.models}개 중 ${entry.agree}개만 자주 추천`];
+      if (change.status === 'moved') notes.push(`순위 ${entry.previousRank}위→${entry.rank}위`);
+      part.note = notes.join(' · ');
+      part.red = !majority || change.status === 'moved';
+      if (part.red) red += 1;
+    }
+    parts.push(part);
+  }
+  parts.push({ text: tidy(clean.slice(last)).trimEnd() });
+  const top = category?.brands.find((b) => b.rank === 1);
+  let missing = '';
+  if (top && noted.size && !selected.has(String(top.id))) {
+    const count = top.agree == null || !category.models ? '' : ` (AI ${category.models}개 중 ${top.agree}개가 자주 추천)`;
+    missing = `빠진 1위: ${data.brands[top.id].name}${count}`;
+    red += 1;
+  }
+  return { parts, missing, red };
 }
 
 // 보여주는 데이터가 나온 GenRank.com 페이지. type: c(분야), e(브랜드), q(질문)

@@ -41,15 +41,6 @@ button.plain { background: transparent; color: #1c1b19; }
 .hint, footer { font-size: 13px; color: #55524b; }
 .banner { background: #fff3c4; border: 1px solid #b98f00; border-radius: 8px; padding: 10px 12px; }
 
-.marked {
-  max-height: 180px;
-  overflow: auto;
-  background: #fff;
-  border-radius: 8px;
-  padding: 10px;
-  white-space: pre-wrap;
-  font-size: 14px;
-}
 mark { background: #ffe066; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
@@ -243,3 +234,17 @@ details p { margin: 4px 0; font-size: 13px; }
 .doc { max-width: 640px; }
 .doc li { margin: 6px 0; }
 .doc h1 { font-size: 22px; }
+.paper {
+  background: repeating-linear-gradient(#fff 0 31px, #e4dfd2 31px 32px); border: 1px solid #d8d2c4;
+  padding: 0 14px 12px; line-height: 32px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 12px;
+}
+.paper mark { background: none; color: inherit; font-weight: 700; border-bottom: 2px solid #1c1b19; }
+.paper mark.weak { border-bottom: 3px wavy #c8321e; }
+.note { display: inline-block; font-size: 12px; line-height: 18px; margin: 0 4px; padding: 0 5px; border: 1px solid #5f5b53; border-radius: 3px; color: #5f5b53; white-space: normal; }
+.note.red { color: #c8321e; border-color: #c8321e; font-weight: 700; transform: rotate(-1.5deg); }
+.insert { margin: 4px 0 0; color: #c8321e; font-weight: 700; }
+.insert::before { content: '∨ '; }
+.sample { white-space: normal; font-size: 14px; margin-top: 16px; }
+.sample figcaption { font-size: 12px; color: #5f5b53; }
+.sample[hidden] { display: none; }
+.ask { display: block; width: 100%; margin-bottom: 8px; background: #c8321e; border-color: #c8321e; color: #fff; }

@@ -1,4 +1,4 @@
-import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks } from './analyze.js';
+import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate } from './analyze.js';
 import { createBrowse, linkList } from './browse.js';
 import { renderReceipt, drawReceipt } from './receipt.js';
 
@@ -38,17 +38,25 @@ function item(child, className) {
   return li;
 }
 
-function mark(text, matches) {
-  const parts = [];
-  let last = 0;
-  for (const m of matches) {
-    const highlight = document.createElement('mark');
-    highlight.textContent = text.slice(m.start, m.end);
-    parts.push(text.slice(last, m.start), highlight);
-    last = m.end;
-  }
-  parts.push(text.slice(last));
-  $('marked').replaceChildren(...parts);
+// 답변 원문 위에 빨간펜 메모를 그린다. 붙여넣은 글은 textContent로만 넣는다.
+function proofread({ parts, missing, red }) {
+  const el = (tag, content, className) => {
+    const node = document.createElement(tag);
+    node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  };
+  const paper = el('div', '', 'paper');
+  paper.append(...parts.flatMap((p) => {
+    if (!p.brand) return [p.text];
+    const word = el('mark', p.text, p.red ? 'weak' : '');
+    return p.note ? [word, el('span', p.note, p.red ? 'note red' : 'note')] : [word];
+  }));
+  if (missing) paper.append(el('p', missing, 'insert'));
+  $('proof').replaceChildren(
+    el('h2', red ? `빨간펜 ${red}곳 — 결제 전에 여기를 다시 보세요` : '빨간펜을 칠 곳은 없었어요'),
+    paper,
+  );
 }
 
 function reset() {
@@ -63,6 +71,7 @@ function analyze() {
   const matches = findBrands(text, matcher);
   const blank = !text.trim();
 
+  $('sample').hidden = !blank;
   $('unsupported').hidden = blank || matches.length > 0;
   $('found').hidden = blank || matches.length === 0;
   $('result').hidden = true;
@@ -70,7 +79,6 @@ function analyze() {
   receipt = null;
   if (blank || !matches.length) return;
 
-  mark(text, matches);
   const picked = pickCategory(matches, data.categories);
   const categoryKey = chosenCategory ?? picked.key;
   $('category').replaceChildren(
@@ -112,6 +120,7 @@ function analyze() {
 
   if (!category) return;
   show(buildReceipt(data, categoryKey, selected));
+  if (selected.length) proofread(annotate(data, categoryKey, text, matches, selected));
   showPrices(categoryKey, selected);
 }
 
@@ -121,8 +130,10 @@ function show(next) {
   if (!next) return;
   renderReceipt($('receipt'), next);
   $('copied').textContent = '';
+  $('proof').replaceChildren();
   $('prices').replaceChildren();
   $('save').hidden = $('ask').hidden = !next.question;
+  $('sample').hidden = true;
   $('share').hidden = !next.question || !canShare;
 }
 
@@ -174,10 +185,11 @@ function present() {
   analyze();
   if ($('result').hidden) return;
   const node = $('receipt');
+  const start = $('proof').firstChild ? $('proof') : node;
   node.classList.remove('print');
   void node.offsetWidth;
   node.classList.add('print');
-  node.scrollIntoView({ block: 'start' });
+  start.scrollIntoView({ block: 'start' });
 }
 
 const receiptImage = () =>
@@ -187,7 +199,10 @@ function exampleText() {
   // 과반 추천이 가장 많은 분야에서 1위를 뺀 두 곳을 골라, 빠진 후보가 보이게 한다.
   const majority = (c) => c.brands.filter((b) => b.agree > c.models / 2).length;
   const category = data.categories.reduce((best, c) => (majority(c) > majority(best) ? c : best));
-  const [first, second] = [category.brands[1], category.brands[Math.min(4, category.brands.length - 1)]].map((b) => data.brands[b.id].name);
+  // 일부 AI만 추천한 곳을 하나 섞어 빨간펜이 어떻게 보이는지 드러낸다.
+  const others = category.brands.filter((b) => b.rank > 1);
+  const weakest = [...others].sort((a, b) => (a.agree ?? 0) - (b.agree ?? 0))[0];
+  const [first, second] = [others.find((b) => b !== weakest), weakest].map((b) => data.brands[b.id].name);
   return `${category.name} 추천해 드릴게요.\n\n1. ${first}: 처음 써보기에 무난해요.\n2. ${second}도 많이들 고르는 선택이에요.`;
 }
 
