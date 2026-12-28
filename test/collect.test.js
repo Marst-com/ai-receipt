@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collect, createClient } from '../scripts/collect.mjs';
+import { collect, createClient, quotaNeed } from '../scripts/collect.mjs';
 import { summarizeSources, aliasList } from '../scripts/summarize.mjs';
 
 const json = (status, body, headers = {}) =>
@@ -77,4 +77,11 @@ test('괄호 이름을 나누고 막은 별칭은 뺀다', () => {
     ['모카랩 (MochaLab)', '모카랩', 'MochaLab'],
   );
   assert.deepEqual(aliasList('모카랩', ['모카'], { aliasBlocklist: ['모카'] }), ['모카랩']);
+});
+
+test('한 번 수집이 대회 키의 하루 한도 1,000번 안에 들어온다', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
+  assert.equal(quotaNeed({ categories: ['a', 'b'], topBrands: 10 }), 36);
+  assert.ok(quotaNeed(config) <= 980, String(quotaNeed(config)));
 });

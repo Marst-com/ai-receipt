@@ -3,7 +3,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { addAnalyses } from './ai.mjs';
-import { collectQuestions } from './questions.mjs';
+import { collectQuestions, PER_CATEGORY } from './questions.mjs';
 import { summarizeAgreement, summarizeSources, summarizeProfile, aliasList } from './summarize.mjs';
 
 const BASE = 'https://www.genrank.com/api/v2';
@@ -42,6 +42,9 @@ export function createClient(key, { fetchImpl = fetch, wait = sleep, gap = GAP_M
   }
   return { get, get calls() { return calls; }, get quota() { return quota; } };
 }
+
+// 하루 한도에서 빠지는 최대 횟수: 순위·행렬·질문 목록 + 브랜드 상세 + 질문 결과(질문마다 1번)
+export const quotaNeed = (config) => config.categories.length * (3 + config.topBrands + PER_CATEGORY);
 
 export async function collect(client, config, log = console.log) {
   const categories = [];
@@ -121,7 +124,7 @@ async function main() {
     get: async (...args) => {
       const json = await client.get(...args);
       if (client.calls === 1 && client.quota) {
-        const need = config.categories.length * (4 + config.topBrands) - 1;
+        const need = quotaNeed(config);
         const { perMinute, perDay, remaining } = client.quota;
         console.log(`키 한도: 분당 ${perMinute}, 하루 ${perDay}, 오늘 남은 ${remaining} / 필요 최대 ${need}`);
         if (remaining < need) throw new Error('오늘 남은 호출이 부족해서 멈췄습니다.');
