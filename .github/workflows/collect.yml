@@ -1,0 +1,58 @@
+name: collect-and-deploy
+
+on:
+  schedule:
+    - cron: '0 18 * * 0' # 월요일 03:00 (한국 시각)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+
+      # 가공한 데이터는 커밋하지 않고 캐시에 두었다가 코드만 바뀐 배포에 다시 쓴다.
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: site/data/data.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+
+      - name: Collect
+        id: collect
+        if: github.event_name != 'push' || steps.cache.outputs.cache-matched-key == ''
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/collect.mjs
+
+      - uses: actions/cache/save@v4
+        if: steps.collect.outcome == 'success' && hashFiles('site/data/data.json') != ''
+        with:
+          path: site/data/data.json
+          key: data-${{ github.run_id }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy

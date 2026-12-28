@@ -1,0 +1,11 @@
+{
+  "name": "ai-receipt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "list": "node scripts/collect.mjs --list",
+    "collect": "node scripts/collect.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}

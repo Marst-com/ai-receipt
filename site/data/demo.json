@@ -1,0 +1,37 @@
+{
+  "demo": true,
+  "weekStart": null,
+  "rules": { "mentionThreshold": 0.2, "rankMove": 3 },
+  "categories": [
+    {
+      "key": "demo-coffee",
+      "name": "원두 구독(예시)",
+      "models": 6,
+      "brands": [
+        { "id": "c1", "rank": 1, "previousRank": 1, "agree": 6 },
+        { "id": "c2", "rank": 2, "previousRank": 2, "agree": 5 },
+        { "id": "c3", "rank": 3, "previousRank": 7, "agree": 4 },
+        { "id": "c4", "rank": 4, "previousRank": null, "agree": 2 }
+      ]
+    },
+    {
+      "key": "demo-notes",
+      "name": "메모 앱(예시)",
+      "models": 6,
+      "brands": [
+        { "id": "n1", "rank": 1, "previousRank": 2, "agree": 6 },
+        { "id": "n2", "rank": 2, "previousRank": 1, "agree": 4 },
+        { "id": "n3", "rank": 3, "previousRank": 3, "agree": 3 }
+      ]
+    }
+  ],
+  "brands": {
+    "c1": { "name": "달빛원두", "aliases": ["MoonBean"], "sourceTypes": [["media", 45], ["community", 35], ["shopping", 20]], "officialShare": 10 },
+    "c2": { "name": "아침로스터", "aliases": [], "sourceTypes": [["community", 50], ["social", 30], ["portal", 20]], "officialShare": 25 },
+    "c3": { "name": "구름커피랩", "aliases": ["구름커피"], "sourceTypes": [["shopping", 60], ["other", 40]], "officialShare": 55 },
+    "c4": { "name": "콩마실", "aliases": [], "sourceTypes": [], "officialShare": null },
+    "n1": { "name": "메모숲", "aliases": ["MemoForest"], "sourceTypes": [["directory", 40], ["media", 40], ["reference", 20]], "officialShare": 30 },
+    "n2": { "name": "쪽지함", "aliases": [], "sourceTypes": [["community", 70], ["media", 30]], "officialShare": 5 },
+    "n3": { "name": "NoteNest", "aliases": ["노트네스트"], "sourceTypes": [["social", 55], ["portal", 45]], "officialShare": null }
+  }
+}

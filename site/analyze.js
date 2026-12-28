@@ -1,0 +1,253 @@
+// 브랜드 인식과 판정. AI 호출 없이 고정된 규칙만 쓴다. 브라우저와 테스트가 함께 쓴다.
+
+// 한국어 별칭 뒤에 붙어도 되는 조사·어미. 이 밖의 한글이 이어지면 다른 낱말로 본다.
+const PARTICLES = [
+  '은', '는', '이', '가', '을', '를', '의', '에', '도', '만', '와', '과', '로', '으로', '랑', '이랑',
+  '나', '이나', '에서', '에게', '한테', '께', '부터', '까지', '처럼', '보다', '마다', '조차', '마저',
+  '밖에', '뿐', '든', '이든', '라도', '이라도', '라', '이라', '라는', '이라는', '라고', '이라고',
+  '며', '이며', '고', '이고', '요', '이요', '예요', '이에요', '입니다', '인', '인데', '이다', '다',
+  '죠', '이죠', '지만', '이지만', '들', '등', '측', '사', '앱', '쪽', '서',
+];
+const PARTICLE_TAIL = new RegExp(`^(?:${PARTICLES.join('|')})*(?![가-힣A-Za-z0-9])`);
+const LATIN = /[a-z0-9]/;
+const HANGUL = /[가-힣]/;
+
+// 위치가 밀리지 않도록 글자 수가 그대로인 소문자 변환만 한다.
+const fold = (text) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+// 데이터의 별칭에 섞여 있지만 일상 낱말이라 브랜드로 볼 수 없는 것.
+const BLOCKED = new Set([
+  '갤럭시', '네이버', '캐리어', 'carrier', '알리', '지니', 'genie', '에이스', 'ace', 'keep', 'disney',
+  '부수', 'pro max', '18 pro max', '18 프로 맥스', '2nd gen', 'se 3', 's70', 'a17', '1080 v15',
+  'kt', 'skt', 'sk', 'lg u+', 'lgu+', 'u+', '올레', '케이티', '유플러스', // 통신망 설명에 쓰인다
+  '서비스', '강아지용', '제로 s', '와우', '맥스', 'max', '나우', '산타', '분포', '케이크', '케익', 'cake',
+  '크림', 'mem', 'reflect', 'garmin', '가민', '애플워치',
+  '듀얼', '트리플', '스마트 반지', '하우스 블렌드', '윤기코팅 프리즘오일', '오리지널 슈퍼 매트 왁스',
+]);
+
+// 혼자 쓰이면 브랜드가 아닌 이름은 빼고, 뜻이 분명한 표현으로 바꿔 넣는다.
+for (const word of ['내셔널지오그래픽', '내셔널 지오그래픽']) BLOCKED.add(word);
+const EXTRA = {
+  '산타': ['산타토익', '산타 토익'],
+  'AirPods Max 2': ['에어팟 맥스', 'AirPods Max'],
+  'National Geographic luggage brand': ['내셔널지오그래픽 캐리어', '내셔널 지오그래픽 캐리어'],
+};
+
+// 답변에 딸려 온 링크 주소, 사진 설명, 출처 표시는 추천이 아니다.
+// 원문 위치가 밀리지 않도록 같은 길이의 공백으로 가린다.
+const LINK = /\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))*)\)/g;
+const IMAGE_URL = /images\.openai\.com|purpose=inline|\.(?:png|jpe?g|webp|svg)(?:\?|$)/i;
+const BARE_URL = /https?:\/\/[^\s)\]]+/g;
+const SOURCE_CHIP = /^[^\n]{1,24}\+\d{1,2}[ \t\r]*$/gm;
+const blank = (s) => s.replace(/[^\n]/g, ' ');
+
+export function maskNoise(text) {
+  return text
+    .replace(LINK, (whole, url) => {
+      if (IMAGE_URL.test(url)) return blank(whole);
+      const label = whole.indexOf('](') + 1;
+      return whole.slice(0, label) + blank(whole.slice(label));
+    })
+    .replace(BARE_URL, blank)
+    .replace(SOURCE_CHIP, blank);
+}
+
+// 여러 분야에 걸치는 회사 이름. 분야를 고를 때는 제품 이름보다 약하게 센다.
+const COMPANIES = new Set([
+  '삼성', '삼성전자', '삼성 전자', 'samsung electronics', 'lg', 'lg전자', 'lg electronics',
+]);
+
+// "24인치"처럼 크기나 용량만 적힌 별칭은 브랜드가 아니다.
+const SPEC_ONLY = /^\d+(?:\.\d+)?\s?(?:인치|형|세대|ml|g|kg|gb|l)?$/;
+
+export function buildMatcher(brands) {
+  const byAlias = new Map();
+  const names = new Map(); // 대표 이름은 다른 항목의 별칭보다 우선한다.
+  for (const [id, brand] of Object.entries(brands)) {
+    const name = fold(brand.name.normalize('NFC').trim());
+    names.set(name, [...(names.get(name) ?? []), id]);
+    for (const alias of [brand.name, ...(brand.aliases ?? []), ...(EXTRA[brand.name] ?? [])]) {
+      const key = fold(alias.normalize('NFC').trim());
+      if (key.length < 2 || BLOCKED.has(key) || SPEC_ONLY.test(key)) continue;
+      if (!byAlias.has(key)) byAlias.set(key, new Set());
+      byAlias.get(key).add(id);
+    }
+  }
+  return [...byAlias]
+    .map(([alias, ids]) => ({ alias, ids: names.get(alias) ?? [...ids] }))
+    .sort((a, b) => b.alias.length - a.alias.length);
+}
+
+function boundaryOk(text, start, alias) {
+  const before = text[start - 1] ?? '';
+  const after = text[start + alias.length] ?? '';
+  if (LATIN.test(alias[0])) {
+    if (LATIN.test(before)) return false;
+  } else if (LATIN.test(before) || HANGUL.test(before)) {
+    return false;
+  }
+  // "LG U+"는 통신사 이름이지 LG전자가 아니다.
+  if (alias === 'lg' && /^\s?(?:u\+|유플러스)/.test(text.slice(start + 2, start + 8))) return false;
+  if (LATIN.test(alias.at(-1))) return !LATIN.test(after);
+  return PARTICLE_TAIL.test(text.slice(start + alias.length, start + alias.length + 12));
+}
+
+// text는 NFC로 정규화한 문자열이어야 한다.
+export function findBrands(text, matcher) {
+  const haystack = fold(maskNoise(text));
+  const taken = new Uint8Array(haystack.length);
+  const found = [];
+  for (const { alias, ids } of matcher) {
+    for (let at = haystack.indexOf(alias); at !== -1; at = haystack.indexOf(alias, at + 1)) {
+      const end = at + alias.length;
+      if (taken.subarray(at, end).some(Boolean) || !boundaryOk(haystack, at, alias)) continue;
+      taken.fill(1, at, end);
+      found.push({ start: at, end, ids, weak: COMPANIES.has(alias) });
+    }
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+// 인식한 브랜드가 가장 많이 속한 분야를 고른다. 동률이면 key는 null이다.
+export function pickCategory(matches, categories) {
+  const weight = new Map();
+  for (const m of matches) {
+    for (const id of m.ids) weight.set(id, Math.max(weight.get(id) ?? 0, m.weak ? 0.5 : 1));
+  }
+  const scores = categories
+    .map((c) => ({ key: c.key, count: c.brands.reduce((sum, b) => sum + (weight.get(String(b.id)) ?? 0), 0) }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count);
+  if (!scores.length) return { key: null, tied: [] };
+  const tied = scores.filter((s) => s.count === scores[0].count).map((s) => s.key);
+  return { key: tied.length === 1 ? tied[0] : null, tied };
+}
+
+export function rankChange(entry, rankMove) {
+  if (entry.previousRank == null) return { status: 'unknown', text: '비교 불가' };
+  const diff = entry.previousRank - entry.rank;
+  const path = `${entry.previousRank}위 → ${entry.rank}위`;
+  return Math.abs(diff) >= rankMove
+    ? { status: 'moved', text: `변동 (${path})` }
+    : { status: 'steady', text: `큰 변동 없음 (${path})` };
+}
+
+export const SOURCE_LABELS = {
+  portal: '포털', social: '소셜', community: '커뮤니티', directory: '디렉터리', shopping: '쇼핑',
+  media: '언론', reference: '백과·자료', public: '공공', other: '기타',
+};
+
+export const VERDICT = { match: '단서 일치', check: '더 확인하세요', none: '판단할 데이터 없음' };
+export const WARNING = 'AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.';
+
+// 앱은 가격을 모으지 않는다. 누르면 해당 사이트의 검색 결과가 열린다.
+export function priceLinks(categoryKey, name) {
+  if (categoryKey.startsWith('demo-')) return [];
+  if (categoryKey.startsWith('products-')) {
+    const q = encodeURIComponent(name);
+    return [
+      { label: '네이버 가격비교', url: `https://search.shopping.naver.com/search/all?query=${q}` },
+      { label: '다나와', url: `https://search.danawa.com/dsearch.php?query=${q}` },
+    ];
+  }
+  const paid = /^(services-telecom|software-entertainment|software-education)/.test(categoryKey);
+  const q = encodeURIComponent(paid ? `${name} 요금` : name);
+  const label = paid ? '네이버에서 요금 찾아보기' : '네이버에서 찾아보기';
+  return [{ label, url: `https://search.naver.com/search.naver?query=${q}` }];
+}
+
+export function buildReceipt(data, categoryKey, selectedIds, { browse = false } = {}) {
+  const category = data.categories.find((c) => c.key === categoryKey);
+  const selected = new Set(selectedIds.map(String));
+  const entries = (category?.brands ?? []).filter((e) => selected.has(String(e.id)));
+  const nameOf = (entry) => data.brands[entry.id].name;
+  const reasons = [];
+
+  const agreement = entries.map((e) => {
+    const known = e.agree != null && category.models > 0;
+    const majority = known && e.agree > category.models / 2;
+    if (!known) reasons.push(`${nameOf(e)}: 모델별 데이터가 없어요`);
+    else if (!majority) reasons.push(`${nameOf(e)}: AI 모델 ${category.models}개 중 ${e.agree}개만 자주 추천해요`);
+    const dots = known ? '●'.repeat(e.agree) + '○'.repeat(Math.max(0, category.models - e.agree)) : '';
+    return {
+      label: nameOf(e),
+      value: known ? `${dots}\n${category.models}개 중 ${e.agree}개` : '데이터 없음',
+      flag: !majority,
+    };
+  });
+
+  const ranks = entries.map((e) => {
+    const change = rankChange(e, data.rules.rankMove);
+    if (change.status === 'moved') reasons.push(`${nameOf(e)}: 지난주보다 순위가 크게 움직였어요`);
+    if (change.status === 'unknown') reasons.push(`${nameOf(e)}: 지난주 순위와 비교할 수 없어요`);
+    return { label: nameOf(e), value: change.text, flag: change.status !== 'steady' };
+  });
+
+  const missing = (category?.brands ?? [])
+    .filter((e) => e.rank <= 3 && !selected.has(String(e.id)))
+    .sort((a, b) => a.rank - b.rank)
+    .map((e) => ({ label: nameOf(e), value: `분야 ${e.rank}위` }));
+
+  const sources = entries.map((e) => {
+    const { sourceTypes = [], officialShare } = data.brands[e.id];
+    const mix = sourceTypes
+      .slice(0, 3)
+      .map(([type, share]) => `${SOURCE_LABELS[type] ?? '기타'} ${share}%`)
+      .join(' · ');
+    const official = officialShare == null ? '계산할 수 없음' : `${officialShare}%`;
+    return { label: nameOf(e), value: mix ? `${mix}\n공식 사이트 ${official}` : '출처 데이터 없음' };
+  });
+
+  const verdict = !entries.length ? VERDICT.none : reasons.length ? VERDICT.check : VERDICT.match;
+
+  const top = (category?.brands ?? [])
+    .find((e) => e.rank === 1 && !selected.has(String(e.id)));
+  const minority = agreement.filter((r) => r.flag).length;
+  let headline = '';
+  if (entries.length) {
+    if (top) headline = `이 답변에 빠진 1위: ${nameOf(top)}`;
+    else if (missing.length) headline = `상위 3곳 중 ${missing.length}곳이 이 답변에 없어요`;
+    else if (minority) headline = `${minority}곳은 AI 모델 과반의 추천을 확인하지 못했어요`;
+    else if (reasons.length) headline = '지난주 순위와 함께 다시 볼 곳이 있어요';
+    else headline = '상위 후보가 다 있고, AI 과반이 추천해요';
+  }
+
+  // 같은 AI에게 이어서 물어볼 질문. 브랜드 이름은 데이터에 있는 것만 쓴다.
+  const question = !entries.length ? '' : [
+    '방금 추천에 대해 확인하고 싶어.',
+    missing.length && `다음 후보는 왜 빠졌는지 알려줘: ${missing.map((r) => r.label).join(', ')}`,
+    `다음 곳을 추천한 근거를 출처 링크와 함께 알려줘: ${entries.map(nameOf).join(', ')}`,
+    '가격과 조건은 어느 공식 페이지에서 확인할 수 있는지 알려줘. 모르면 모른다고 말해줘.',
+  ].filter(Boolean).join('\n');
+
+  if (browse && entries.length) {
+    headline = `고른 ${entries.length}개 중 ${entries.length - minority}개를 AI 과반이 추천해요`;
+  }
+
+  return {
+    headline,
+    question: browse && question ? [
+      `${category.name} 중에서 비교하고 있어: ${entries.map(nameOf).join(', ')}`,
+      '각각의 장단점을 출처 링크와 함께 알려줘.',
+      '가격과 조건은 어느 공식 페이지에서 확인할 수 있는지 알려줘. 모르면 모른다고 말해줘.',
+    ].join('\n') : question,
+    partial: browse
+      ? '고른 것만 검사했어요.'
+      : `인식한 브랜드 ${entries.length}개만 검사했어요. 데이터에 없는 이름은 빠져 있어요.`,
+    demo: Boolean(data.demo),
+    categoryName: category?.name ?? '',
+    weekStart: data.weekStart,
+    sections: [
+      { title: 'AI 동의', rows: agreement, note: `분야 답변의 ${Math.round((data.rules.mentionThreshold ?? 0.2) * 100)}% 이상에서 언급` },
+      { title: '순위 변동', rows: ranks },
+      {
+        title: browse ? '담지 않은 상위 후보' : '빠진 후보',
+        rows: missing,
+        empty: browse ? '상위 3개를 모두 담았어요' : '상위 3개가 모두 글에 있어요',
+      },
+      { title: '근거 출처', rows: sources, note: '자주 인용된 출처 기준' },
+    ],
+    verdict,
+    reasons: verdict === VERDICT.check ? reasons : [],
+  };
+}

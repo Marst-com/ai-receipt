@@ -1,0 +1,23 @@
+{
+  "categories": [
+    "products-electronics-audio",
+    "products-electronics-phones",
+    "products-electronics-wearables",
+    "products-home-air",
+    "products-home-mattresses",
+    "products-beauty-suncare",
+    "products-fashion-luggage",
+    "products-pets-dog-food",
+    "software-entertainment-videostreaming",
+    "software-entertainment-musicstreaming",
+    "software-productivity-notes",
+    "software-education-languages",
+    "software-ecommerce-shopping",
+    "services-telecom-mvno"
+  ],
+  "topBrands": 30,
+  "mentionThreshold": 0.2,
+  "rankMove": 3,
+  "aliasBlocklist": [],
+  "extraAliases": {}
+}
