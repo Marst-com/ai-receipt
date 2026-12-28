@@ -172,10 +172,7 @@ function setMode(next) {
 }
 $('tab-check').addEventListener('click', () => setMode('check'));
 $('tab-browse').addEventListener('click', () => setMode('browse'));
-// 검색창과 제목은 위에 늘 있으므로, 쓰거나 누르면 찾기 화면으로 온다.
-for (const [id, type] of [['search', 'focus'], ['home', 'click']]) {
-  $(id).addEventListener(type, () => mode !== 'browse' && setMode('browse'));
-}
+$('home').addEventListener('click', () => setMode('check'));
 
 const canShare = Boolean(navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
 

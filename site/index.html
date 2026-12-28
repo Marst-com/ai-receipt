@@ -19,39 +19,35 @@
   <header class="top">
     <div class="wrap">
       <h1><button type="button" id="home">AI 추천 <span>영수증</span></button></h1>
-      <input id="search" type="search" autocomplete="off" aria-label="무엇을 찾으세요?"
-             placeholder="무엇을 찾으세요? 예: 무선 이어폰">
+      <nav class="tabs" aria-label="방식 고르기">
+        <button type="button" id="tab-check" aria-pressed="true">답변 확인</button>
+        <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
+      </nav>
     </div>
   </header>
-  <nav class="tabs" aria-label="방식 고르기">
-    <div class="wrap">
-      <button type="button" id="tab-check" aria-pressed="true">답변 확인</button>
-      <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
-      <p>AI 6곳의 주간 추천 데이터예요. 붙여넣은 글은 전송하지 않아요.</p>
-    </div>
-  </nav>
 
   <main class="wrap">
-    <p class="lead">AI가 골라 준 걸 결제하기 직전이라면, 그 답변을 붙여넣으세요. 빠진 1위와 일부 AI만 추천한 곳에 빨간펜을 쳐 드려요.</p>
     <p id="demo-banner" class="banner" hidden>
       지금은 <strong>가상의 브랜드로 만든 예시 데이터</strong>예요. 실제 판단에 쓰지 마세요.
     </p>
 
-    <div id="check" class="narrow">
-    <section>
-      <label for="answer">AI가 해준 추천 답변을 여기에 붙여넣으세요</label>
+    <div id="check">
+    <section class="compose">
+      <h2 class="hero">결제 전에,<br>AI 답변에 <em>빨간펜.</em></h2>
+      <p class="lead">AI가 골라 준 걸 사기 직전이라면 그 답변을 붙여넣으세요. 빠진 1위와 일부 AI만 추천한 곳을 짚어 드려요.</p>
+      <label for="answer" class="sr">AI가 해준 추천 답변</label>
       <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
-                placeholder="답변 전체를 붙여넣으면 바로 영수증이 나와요."></textarea>
+                placeholder="여기에 AI의 추천 답변을 붙여넣으세요"></textarea>
       <div class="row">
-        <button type="button" id="paste" hidden>붙여넣기</button>
+        <button type="button" id="paste" class="go" hidden>붙여넣고 검사하기</button>
         <button type="button" id="example" class="plain">예시로 해보기</button>
         <button type="button" id="clear" class="plain">지우기</button>
       </div>
-      <p class="hint">붙여넣은 글은 이 브라우저 안에서만 분석하고, 전송하거나 저장하지 않아요.</p>
+      <p class="hint">붙여넣은 글은 이 브라우저 안에서만 분석하고, 전송하거나 저장하지 않아요. 순위는 AI 6곳의 주간 데이터예요.</p>
     </section>
     <figure id="sample" class="paper sample">
       <figcaption>이렇게 표시돼요 (가상의 예시)</figcaption>
-      "<mark class="weak">A 이어폰</mark><span class="note red">AI 6개 중 1개만 자주 추천</span>을 추천해요. <mark>B 이어폰</mark><span class="note">AI 6개 중 4개 추천</span>도 좋아요."
+      <p>"<mark class="weak">A 이어폰</mark><span class="note red">AI 6개 중 1개만 자주 추천</span>을 추천해요. <mark>B 이어폰</mark><span class="note">AI 6개 중 4개 추천</span>도 좋아요."</p>
       <p class="insert">빠진 1위: C 이어폰</p>
     </figure>
     <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
@@ -64,6 +60,9 @@
     </div>
 
     <section id="browse" hidden>
+      <input id="search" type="search" autocomplete="off" aria-label="무엇을 찾으세요?"
+             placeholder="무엇을 찾으세요? 예: 무선 이어폰">
+      <p class="hint">"가성비", "학생용"처럼 쓰면 비슷한 AI 질문의 답을 찾아드려요.</p>
       <h2 id="cats-title">분야별 AI 추천 1위</h2>
       <ul id="cats" class="tiles"></ul>
       <p id="no-category" hidden>아직 다루지 않는 분야예요.</p>
