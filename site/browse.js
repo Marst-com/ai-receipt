@@ -1,5 +1,5 @@
 // 찾기: 찾는 것을 쓰거나 분야를 고르면 상위 항목 카드를 보여주고, 고른 것으로 영수증을 만든다.
-import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink } from './analyze.js';
+import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink, matchQuestion } from './analyze.js';
 
 const IMAGES = new Set([
   'products-electronics-audio', 'products-electronics-phones', 'products-electronics-wearables',
@@ -43,6 +43,7 @@ export function createBrowse(data, matcher, onReceipt) {
   let picked = new Set();
   let sort = 'rank';
   let shown = PAGE;
+  let asked = 0; // 펼쳐 둔 AI 질문
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -146,16 +147,7 @@ export function createBrowse(data, matcher, onReceipt) {
     const li = el('li', null, 'card');
 
     const thumb = el('div', null, 'thumb');
-    const { offer } = data.brands[id];
-    const photo = picture(category.key, 96);
-    if (offer?.image) {
-      // 사진을 못 불러오면 분야 그림으로 돌아간다.
-      const drawing = photo.src;
-      photo.addEventListener('error', () => { photo.src = drawing; }, { once: true });
-      photo.src = offer.image;
-      photo.className = 'photo';
-    }
-    thumb.append(photo, el('b', String(entry.rank)));
+    thumb.append(picture(category.key, 96), el('b', String(entry.rank)));
 
     const change = rankChange(entry, data.rules.rankMove);
     const info = el('div', null, 'info');
@@ -165,12 +157,7 @@ export function createBrowse(data, matcher, onReceipt) {
 
     const buy = el('div', null, 'buy');
     const links = priceLinks(category.key, name);
-    if (offer) {
-      const day = data.collectedAt?.slice(0, 10);
-      buy.append(el('strong', `${offer.price.toLocaleString('ko-KR')}원`, 'price'),
-        el('small', `${offer.shop} 최저가${day ? ` · ${day} 기준` : ''} · ${offer.title}`));
-    }
-    const lowest = offer ? { label: '최저가 상품 보기', url: offer.url } : lowestLink(category.key, name);
+    const lowest = lowestLink(category.key, name);
     if (lowest) {
       const red = linkList([lowest]);
       red.className = 'lowest';
@@ -196,6 +183,44 @@ export function createBrowse(data, matcher, onReceipt) {
     return li;
   }
 
+  // AI에게 실제로 던진 질문. 하나를 고르면 답에 나온 이름을 횟수순으로 보여준다.
+  function renderQuestions() {
+    const category = data.categories.find((c) => c.key === key);
+    const list = category?.questions ?? [];
+    $('questions').hidden = !list.length;
+    if (!list.length) return $('questions').replaceChildren();
+    const current = list[asked] ?? list[0];
+
+    const chips = el('div', null, 'asks');
+    chips.append(...list.map((q) => {
+      const button = el('button', q.text);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', q === current);
+      button.addEventListener('click', () => {
+        asked = list.indexOf(q);
+        renderQuestions();
+      });
+      return button;
+    }));
+
+    const picks = el('ol');
+    picks.append(...current.picks.map((pick) => {
+      const li = el('li');
+      const links = lowestLink(category.key, pick.name);
+      li.append(el('strong', pick.name), el('span', `AI ${current.models}개 중 ${pick.count}개가 답에 넣음`));
+      if (links) li.append(linkList([links]));
+      return li;
+    }));
+
+    $('questions').replaceChildren(
+      el('h3', 'AI에게 이렇게 물었어요'), chips,
+      el('p', `"${current.text}"`, 'asked'), picks,
+    );
+    if (current.sites.length) {
+      $('questions').append(el('small', `답이 많이 참고한 곳: ${current.sites.join(', ')}`));
+    }
+  }
+
   function renderCards() {
     const category = data.categories.find((c) => c.key === key);
     const ordered = [...(category?.brands ?? [])].sort(SORTS[sort]);
@@ -218,10 +243,12 @@ export function createBrowse(data, matcher, onReceipt) {
     key = next;
     sort = 'rank';
     shown = PAGE;
+    asked = 0;
     const category = data.categories.find((c) => c.key === key);
     const ordered = [...(category?.brands ?? [])].sort(SORTS.rank);
     picked = new Set(ordered.slice(0, 3).map((e) => String(e.id)));
     $('browse').classList.toggle('open', Boolean(category));
+    renderQuestions();
     renderCards();
     renderCategories();
     update();
@@ -237,7 +264,13 @@ export function createBrowse(data, matcher, onReceipt) {
   function type() {
     const list = search();
     const only = $('search').value.trim() && list.length === 1 ? list[0].key : null;
-    if (only && only !== key) return choose(only);
+    if (only && only !== key) choose(only);
+    const found = matchQuestion(data.categories.find((c) => c.key === key)?.questions, $('search').value);
+    if (found >= 0 && found !== asked) {
+      asked = found;
+      renderQuestions();
+    }
+    if (only) return;
     if (!list.some((c) => c.key === key) && key) return choose(null);
     renderCategories();
   }

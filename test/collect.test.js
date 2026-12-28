@@ -53,6 +53,7 @@ test('응답에서 필요한 값만 남긴다', async () => {
       ],
     },
   };
+  replies.questions = { questions: [] };
   const client = { get: async (path) => replies[path.split('/').at(-1)] };
   const config = { categories: ['coffee'], topBrands: 10, mentionThreshold: 0.2, rankMove: 3 };
   const result = await collect(client, config, () => {});

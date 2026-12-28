@@ -313,3 +313,17 @@ export function findCategories(categories, query, brandIds = []) {
   // 쓰는 중인 말("이어")도 걸리게 한다.
   return categories.filter((c) => textFor(c).trim() && wordsOf(c).some((w) => w.includes(textFor(c).trim())));
 }
+
+// 쓴 말과 가장 겹치는 AI 질문의 순번. 겹치는 말이 없으면 -1.
+const FILLER = new Set(['추천', '추천해', '추천해줘', '알려줘', '좋은', '뭐가', '있어', '골라줘']);
+export function matchQuestion(questions = [], query = '') {
+  const words = query.toLowerCase().split(/[\s,?!.]+/).filter((w) => w.length > 1 && !FILLER.has(w));
+  let best = -1;
+  let score = 0;
+  questions.forEach((q, i) => {
+    const text = q.text.toLowerCase();
+    const hit = words.filter((w) => text.includes(w)).length;
+    if (hit > score) [best, score] = [i, hit];
+  });
+  return best;
+}

@@ -43,7 +43,6 @@ jobs:
         env:
           GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ELEVENST_API_KEY: ${{ secrets.ELEVENST_API_KEY }}
         run: node scripts/collect.mjs
 
       - uses: actions/cache/save@v4

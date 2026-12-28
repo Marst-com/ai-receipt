@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 외부 전송 차단: 같은 주소의 파일만 읽는다. -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' blob: data: https://*.011st.com https://*.11st.co.kr; form-action 'none'; base-uri 'none'">
+        content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <title>AI 추천 영수증</title>
   <link rel="icon" href="data:,">
@@ -23,7 +23,7 @@
     <div class="wrap">
       <button type="button" id="tab-browse" aria-pressed="true">찾기</button>
       <button type="button" id="tab-check" aria-pressed="false">답변 확인</button>
-      <p>여러 AI의 주간 추천 데이터예요. 가격·성능 조건은 걸러지지 않아요.</p>
+      <p>"가성비", "학생용"처럼 쓰면 비슷한 AI 질문의 답을 찾아드려요.</p>
     </div>
   </nav>
 
@@ -59,6 +59,7 @@
       <p id="no-category" hidden>아직 다루지 않는 분야예요.</p>
       <div class="list">
         <h2 id="cards-title"></h2>
+        <div id="questions" class="questions" hidden></div>
         <div id="toolbar" class="toolbar" hidden>
           <button type="button" data-sort="rank" aria-pressed="true">AI 추천순</button>
           <button type="button" data-sort="agree" aria-pressed="false">AI 동의순</button>

@@ -3,7 +3,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { addAnalyses } from './ai.mjs';
-import { addOffers } from './shop.mjs';
+import { collectQuestions } from './questions.mjs';
 import { summarizeAgreement, summarizeSources, summarizeProfile, aliasList } from './summarize.mjs';
 
 const BASE = 'https://www.genrank.com/api/v2';
@@ -72,12 +72,17 @@ export async function collect(client, config, log = console.log) {
       });
     }
     const name = ranking.category.name_ko ?? key;
-    categories.push({ key, name, models, brands: entries });
+    // 질문 수집이 실패해도 순위는 배포한다.
+    const questions = await collectQuestions(client, key).catch((error) => {
+      log(`질문 수집 실패(${key}): ${error.message}`);
+      return [];
+    });
+    categories.push({ key, name, models, brands: entries, questions });
 
     const majority = entries.filter((e) => e.agree !== null && e.agree > models / 2).length;
     const over = rates.filter((r) => r >= config.mentionThreshold).length;
     log(`${name}: 브랜드 ${entries.length}, 모델 ${models}, 과반 추천 ${majority}, ` +
-      `기준 이상 칸 ${over}/${rates.length}`);
+      `기준 이상 칸 ${over}/${rates.length}, 질문 ${questions.length}`);
   }
 
   return {
@@ -115,7 +120,7 @@ async function main() {
     get: async (...args) => {
       const json = await client.get(...args);
       if (client.calls === 1 && client.quota) {
-        const need = config.categories.length * (2 + config.topBrands) - 1;
+        const need = config.categories.length * (4 + config.topBrands) - 1;
         const { perMinute, perDay, remaining } = client.quota;
         console.log(`키 한도: 분당 ${perMinute}, 하루 ${perDay}, 오늘 남은 ${remaining} / 필요 최대 ${need}`);
         if (remaining < need) throw new Error('오늘 남은 호출이 부족해서 멈췄습니다.');
@@ -126,11 +131,6 @@ async function main() {
   };
   const data = await collect(spy, config);
   data.weekStart = weekStart;
-  if (process.env.ELEVENST_API_KEY) {
-    await addOffers(data, { key: process.env.ELEVENST_API_KEY });
-  } else {
-    console.log('ELEVENST_API_KEY가 없어 가격과 사진은 건너뜁니다.');
-  }
   if (process.env.GEMINI_API_KEY) {
     await addAnalyses(data, { key: process.env.GEMINI_API_KEY, model: config.aiModel });
   } else {

@@ -32,7 +32,7 @@
     "products-sports-camping"
   ],
   "aiModel": "gemini-3.8-flash",
-  "topBrands": 30,
+  "topBrands": 28,
   "mentionThreshold": 0.2,
   "rankMove": 3,
   "aliasBlocklist": [],
