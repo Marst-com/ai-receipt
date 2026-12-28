@@ -1,23 +1,27 @@
-// 둘러보기: 분야를 고르면 상위 항목 카드를 보여주고, 고른 것으로 영수증을 만든다.
-import { buildReceipt, rankChange, priceLinks } from './analyze.js';
+// 찾기: 찾는 것을 쓰거나 분야를 고르면 상위 항목 카드를 보여주고, 고른 것으로 영수증을 만든다.
+import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink } from './analyze.js';
 
-// 분야 이름에 없는 흔한 검색어.
-const KEYWORDS = {
-  'products-electronics-audio': '이어폰 헤드폰 무선이어폰',
-  'products-electronics-phones': '휴대폰 핸드폰 스마트폰 태블릿',
-  'products-electronics-wearables': '워치 스마트워치 반지',
-  'products-home-air': '공기청정기 에어컨 난방',
-  'products-home-mattresses': '매트리스 침대',
-  'products-beauty-suncare': '선크림 썬크림 자외선',
-  'products-fashion-luggage': '캐리어 여행가방',
-  'products-pets-dog-food': '강아지 사료 간식',
-  'software-entertainment-videostreaming': 'ott 영상 드라마',
-  'software-entertainment-musicstreaming': '음악 노래',
-  'software-productivity-notes': '메모 노트',
-  'software-education-languages': '영어 일본어 외국어 공부',
-  'software-ecommerce-shopping': '쇼핑 오픈마켓',
-  'services-telecom-mvno': '알뜰폰 요금제 통신',
+const IMAGES = new Set([
+  'products-electronics-audio', 'products-electronics-phones', 'products-electronics-wearables',
+  'products-electronics-computers', 'products-electronics-tvs', 'products-electronics-gaming',
+  'products-electronics-power', 'products-electronics-peripherals', 'products-electronics-speakers',
+  'products-home-air', 'products-home-mattresses', 'products-home-vacuums',
+  'products-home-furniture', 'products-home-appliances-small', 'products-beauty-suncare',
+  'products-beauty-skincare', 'products-beauty-haircare', 'products-fashion-luggage',
+  'products-fashion-shoes', 'products-food-coffee', 'products-health-vitamins',
+  'products-pets-dog-food', 'products-sports-running', 'products-sports-camping',
+  'software-entertainment-videostreaming', 'software-entertainment-musicstreaming',
+  'software-productivity-notes', 'software-education-languages',
+  'software-ecommerce-shopping', 'services-telecom-mvno',
+]);
+
+const SORTS = {
+  rank: (a, b) => a.rank - b.rank,
+  agree: (a, b) => (b.agree ?? -1) - (a.agree ?? -1) || a.rank - b.rank,
+  rise: (a, b) => rise(b) - rise(a) || a.rank - b.rank,
 };
+const rise = (e) => (e.previousRank == null ? 0 : e.previousRank - e.rank);
+const PAGE = 10;
 
 export function linkList(links) {
   const box = document.createElement('div');
@@ -33,16 +37,12 @@ export function linkList(links) {
   return box;
 }
 
-export function createBrowse(data, onReceipt) {
+export function createBrowse(data, matcher, onReceipt) {
   const $ = (id) => document.getElementById(id);
   let key = null;
   let picked = new Set();
-
-  const matches = (category, query) => {
-    const words = [category.name, KEYWORDS[category.key] ?? '', ...category.brands.flatMap((b) =>
-      [data.brands[b.id].name, ...(data.brands[b.id].aliases ?? [])])];
-    return words.join(' ').toLowerCase().includes(query);
-  };
+  let sort = 'rank';
+  let shown = PAGE;
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -51,67 +51,243 @@ export function createBrowse(data, onReceipt) {
     return node;
   }
 
+  // 담은 것을 나란히 놓는다. AI 모델별이 아니라 추천한 모델 수만 견준다.
+  function renderCompare() {
+    const category = data.categories.find((c) => c.key === key);
+    const entries = [...(category?.brands ?? [])]
+      .filter((e) => picked.has(String(e.id)))
+      .sort((a, b) => a.rank - b.rank);
+    $('compare').hidden = entries.length < 2;
+    if (entries.length < 2) return $('compare').replaceChildren();
+
+    const best = Math.max(...entries.map((e) => e.agree ?? -1));
+    const table = el('table');
+    const row = (label, cell) => {
+      const tr = el('tr');
+      const th = el('th', label);
+      th.scope = 'row';
+      tr.append(th, ...entries.map((e) => cell(e, data.brands[e.id])));
+      table.append(tr);
+    };
+    row('상품', (e, brand) => {
+      const th = el('th', brand.name);
+      th.scope = 'col';
+      return th;
+    });
+    row('AI 추천', (e) => {
+      if (e.agree == null) return el('td', '데이터 없음');
+      const td = el('td', null, e.agree === best ? 'best' : null);
+      td.append(el('strong', `${e.agree}/${category.models}`),
+        el('span', '●'.repeat(e.agree) + '○'.repeat(Math.max(0, category.models - e.agree)), 'dots'));
+      return td;
+    });
+    row('추천 순위', (e) => el('td', `${e.rank}위`));
+    row('지난주 대비', (e) => el('td', rankChange(e, data.rules.rankMove).text));
+    row('주요 근거', (e, brand) => {
+      const [top] = brand.sourceTypes ?? [];
+      return el('td', top ? `${SOURCE_LABELS[top[0]] ?? '기타'} ${top[1]}%` : '데이터 없음');
+    });
+    row('공식 사이트 근거', (e, brand) =>
+      el('td', brand.officialShare == null ? '계산할 수 없음' : `${brand.officialShare}%`));
+
+    const scroll = el('div', null, 'scroll');
+    scroll.append(table);
+    $('compare').replaceChildren(el('h3', `AI 비교 · ${entries.length}개`), scroll);
+  }
+
   function update() {
+    renderCompare();
     onReceipt(key ? buildReceipt(data, key, [...picked], { browse: true }) : null);
+  }
+
+  // 상품 사진은 데이터에 없어서, 직접 그린 분야 그림을 쓴다.
+  function picture(key, size) {
+    const img = el('img');
+    img.src = `img/${IMAGES.has(key) ? key : 'default'}.svg`;
+    img.alt = '';
+    img.width = img.height = size;
+    return img;
+  }
+
+  function meter(category, entry) {
+    if (entry.agree == null) return el('p', 'AI 동의 데이터 없음', 'meter-text');
+    const box = el('div', null, 'agree');
+    const bar = el('meter');
+    bar.max = category.models;
+    bar.value = entry.agree;
+    bar.setAttribute('aria-hidden', 'true');
+    box.append(
+      el('small', 'AI 추천도'),
+      el('strong', `${Math.round((entry.agree / category.models) * 100)}%`),
+      bar,
+      el('span', `AI ${category.models}개 중 ${entry.agree}개가 자주 추천`),
+    );
+    return box;
+  }
+
+  // 설명과 출처, 공식 사이트. 데이터에 있는 것만 보여준다.
+  function detail(entry) {
+    const brand = data.brands[entry.id];
+    const box = el('details');
+    box.append(el('summary', '상세 정보'));
+    box.append(el('p', brand.description ?? '등록된 설명이 없어요.', 'desc'));
+    const mix = (brand.sourceTypes ?? []).slice(0, 3)
+      .map(([type, share]) => `${SOURCE_LABELS[type] ?? '기타'} ${share}%`).join(' · ');
+    if (mix) box.append(el('h4', 'AI가 근거로 든 출처'), el('p', mix));
+    if (brand.site) {
+      box.append(el('h4', '공식 사이트'), linkList([{ label: brand.site, url: `https://${brand.site}` }]));
+    }
+    return box;
   }
 
   function card(category, entry) {
     const id = String(entry.id);
+    const name = data.brands[id].name;
     const li = el('li', null, 'card');
-    const agree = entry.agree == null ? 'AI 동의 데이터 없음'
-      : `AI ${category.models}개 중 ${entry.agree}개가 자주 추천`;
-    const toggle = el('button', null, 'plain');
-    toggle.type = 'button';
-    const paint = () => {
-      const on = picked.has(id);
-      toggle.textContent = on ? '✓ 영수증에 담음' : '영수증에 담기';
-      toggle.setAttribute('aria-pressed', on);
-      li.classList.toggle('picked', on);
-    };
-    toggle.addEventListener('click', () => {
-      if (!picked.delete(id)) picked.add(id);
-      paint();
+
+    const thumb = el('div', null, 'thumb');
+    const { offer } = data.brands[id];
+    const photo = picture(category.key, 96);
+    if (offer?.image) {
+      // 사진을 못 불러오면 분야 그림으로 돌아간다.
+      const drawing = photo.src;
+      photo.addEventListener('error', () => { photo.src = drawing; }, { once: true });
+      photo.src = offer.image;
+      photo.className = 'photo';
+    }
+    thumb.append(photo, el('b', String(entry.rank)));
+
+    const change = rankChange(entry, data.rules.rankMove);
+    const info = el('div', null, 'info');
+    info.append(el('h3', `${entry.rank}위 ${name}`));
+    if (data.brands[id].description) info.append(el('p', data.brands[id].description, 'summary-line'));
+    info.append(meter(category, entry), el('p', change.text, 'meter-text'), detail(entry));
+
+    const buy = el('div', null, 'buy');
+    const links = priceLinks(category.key, name);
+    if (offer) {
+      const day = data.collectedAt?.slice(0, 10);
+      buy.append(el('strong', `${offer.price.toLocaleString('ko-KR')}원`, 'price'),
+        el('small', `${offer.shop} 최저가${day ? ` · ${day} 기준` : ''} · ${offer.title}`));
+    }
+    const lowest = offer ? { label: '최저가 상품 보기', url: offer.url } : lowestLink(category.key, name);
+    if (lowest) {
+      const red = linkList([lowest]);
+      red.className = 'lowest';
+      buy.append(red);
+    }
+    if (links.length > 1) buy.append(el('small', '판매처별 가격'));
+    if (links.length) buy.append(linkList(links));
+    const check = el('label', null, 'keep');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = picked.has(id);
+    li.classList.toggle('picked', box.checked);
+    box.addEventListener('change', () => {
+      if (box.checked) picked.add(id);
+      else picked.delete(id);
+      li.classList.toggle('picked', box.checked);
       update();
     });
-    paint();
-    li.append(
-      el('h3', `${entry.rank}위 ${data.brands[id].name}`),
-      el('p', `${agree} · ${rankChange(entry, data.rules.rankMove).text}`),
-      toggle,
-      linkList(priceLinks(category.key, data.brands[id].name)),
-    );
+    check.append(box, ' AI 비교에 담기');
+    buy.append(check);
+
+    li.append(thumb, info, buy);
     return li;
+  }
+
+  function renderCards() {
+    const category = data.categories.find((c) => c.key === key);
+    const ordered = [...(category?.brands ?? [])].sort(SORTS[sort]);
+    $('cards').replaceChildren(...ordered.slice(0, shown).map((e) => card(category, e)));
+    $('cards-title').textContent = category ? `${category.name} · AI 추천 순위` : '';
+    $('toolbar').hidden = !category;
+    $('analysis').hidden = !category?.analysis;
+    $('analysis').replaceChildren(...(category?.analysis ? [
+      el('h3', 'AI 분석'),
+      el('p', category.analysis),
+      el('small', 'AI(Gemini)가 추천 집계를 보고 쓴 글이에요. 틀릴 수 있어요.'),
+    ] : []));
+    $('more').hidden = !category || shown >= ordered.length;
+    for (const button of $('toolbar').querySelectorAll('[data-sort]')) {
+      button.setAttribute('aria-pressed', button.dataset.sort === sort);
+    }
   }
 
   function choose(next) {
     key = next;
+    sort = 'rank';
+    shown = PAGE;
     const category = data.categories.find((c) => c.key === key);
-    const ordered = [...(category?.brands ?? [])].sort((a, b) => a.rank - b.rank);
+    const ordered = [...(category?.brands ?? [])].sort(SORTS.rank);
     picked = new Set(ordered.slice(0, 3).map((e) => String(e.id)));
-    $('cards').replaceChildren(...ordered.slice(0, 10).map((e) => card(category, e)));
+    $('browse').classList.toggle('open', Boolean(category));
+    renderCards();
     renderCategories();
     update();
   }
 
+  const search = () => {
+    const query = $('search').value.normalize('NFC');
+    const ids = findBrands(query, matcher).flatMap((m) => m.ids);
+    return findCategories(data.categories, query, ids);
+  };
+
+  // 분야가 하나로 좁혀지면 누르지 않아도 바로 보여준다.
+  function type() {
+    const list = search();
+    const only = $('search').value.trim() && list.length === 1 ? list[0].key : null;
+    if (only && only !== key) return choose(only);
+    if (!list.some((c) => c.key === key) && key) return choose(null);
+    renderCategories();
+  }
+
+  // 고르기 전에는 분야별 1위를 보여주는 첫 화면, 고른 뒤에는 분야 메뉴.
   function renderCategories() {
-    const query = $('search').value.trim().toLowerCase();
-    const list = data.categories.filter((c) => !query || matches(c, query));
+    const list = search();
     $('no-category').hidden = list.length > 0;
+    $('cats-title').hidden = Boolean(key) || !list.length;
+    $('cats').className = key ? 'strip' : 'tiles';
     $('cats').replaceChildren(...list.map((c) => {
-      const button = el('button', c.name);
+      const button = el('button');
       button.type = 'button';
       button.setAttribute('aria-pressed', c.key === key);
+      const first = c.brands.find((b) => b.rank === 1);
+      button.append(picture(c.key, key ? 24 : 64), el('strong', c.name));
+      if (!key && first) button.append(el('small', `1위 ${data.brands[first.id].name}`));
       button.addEventListener('click', () => {
-        choose(c.key);
-        $('cards').scrollIntoView({ block: 'start' });
+        choose(c.key === key ? null : c.key);
+        scrollTo(0, 0);
       });
-      const li = el('li', null, 'removable');
+      const li = el('li');
       li.append(button);
       return li;
     }));
+    if (key) {
+      const on = $('cats').querySelector('[aria-pressed="true"]');
+      if (on) $('cats').scrollLeft = on.parentElement.offsetLeft - $('cats').offsetLeft;
+    }
   }
 
-  $('search').addEventListener('input', renderCategories);
+  $('search').addEventListener('input', type);
+  $('search').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && key) $('cards-title').scrollIntoView({ block: 'start' });
+  });
+  for (const button of $('toolbar').querySelectorAll('[data-sort]')) {
+    button.addEventListener('click', () => {
+      sort = button.dataset.sort;
+      renderCards();
+    });
+  }
+  $('to-receipt').addEventListener('click', () => $('result').scrollIntoView({ block: 'start' }));
+  $('more').addEventListener('click', () => {
+    shown += PAGE;
+    renderCards();
+  });
+  $('home').addEventListener('click', () => {
+    $('search').value = '';
+    choose(null);
+  });
   renderCategories();
   return { refresh: update };
 }

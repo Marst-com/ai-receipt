@@ -46,7 +46,7 @@ test('응답에서 필요한 값만 남긴다', async () => {
       ] }],
     },
     overview: {
-      entity: { aliases: ['MochaLab'], website: 'https://www.mochalab.example' },
+      entity: { aliases: ['MochaLab'], website: 'https://www.mochalab.example', description: ' 원두를  볶는 곳 ' },
       sources: [
         { domain: 'shop.mochalab.example', type: 'shopping', answers: 1 },
         { domain: 'news.example', type: 'media', answers: 3 },
@@ -61,6 +61,8 @@ test('응답에서 필요한 값만 남긴다', async () => {
   assert.equal(result.categories[0].models, 2);
   assert.deepEqual(result.brands.e1.sourceTypes, [['media', 75], ['shopping', 25]]);
   assert.equal(result.brands.e1.officialShare, 25);
+  assert.equal(result.brands.e1.description, '원두를 볶는 곳');
+  assert.equal(result.brands.e1.site, 'mochalab.example');
 });
 
 test('공용 플랫폼 주소는 공식 사이트 비중을 계산하지 않는다', () => {

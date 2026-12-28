@@ -2,7 +2,9 @@
 // 원본 응답은 디스크에 쓰지 않는다. API 키는 환경 변수로만 받고 출력하지 않는다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { summarizeAgreement, summarizeSources, aliasList } from './summarize.mjs';
+import { addAnalyses } from './ai.mjs';
+import { addOffers } from './shop.mjs';
+import { summarizeAgreement, summarizeSources, summarizeProfile, aliasList } from './summarize.mjs';
 
 const BASE = 'https://www.genrank.com/api/v2';
 const GAP_MS = 2500; // 분당 24번 (대회 키 한도 30)
@@ -59,6 +61,7 @@ export async function collect(client, config, log = console.log) {
           name: item.name,
           aliases: aliasList(item.name, entity.aliases, config, item.id),
           ...summarizeSources(sources, entity.website),
+          ...summarizeProfile(entity),
         };
       }
       entries.push({
@@ -123,6 +126,16 @@ async function main() {
   };
   const data = await collect(spy, config);
   data.weekStart = weekStart;
+  if (process.env.ELEVENST_API_KEY) {
+    await addOffers(data, { key: process.env.ELEVENST_API_KEY });
+  } else {
+    console.log('ELEVENST_API_KEY가 없어 가격과 사진은 건너뜁니다.');
+  }
+  if (process.env.GEMINI_API_KEY) {
+    await addAnalyses(data, { key: process.env.GEMINI_API_KEY, model: config.aiModel });
+  } else {
+    console.log('GEMINI_API_KEY가 없어 AI 분석은 건너뜁니다.');
+  }
 
   await mkdir(new URL('site/data/', root), { recursive: true });
   await writeFile(new URL('site/data/data.json', root), JSON.stringify(data));

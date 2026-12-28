@@ -65,6 +65,16 @@ export function summarizeSources(sources = [], website = null) {
   };
 }
 
+// 상세 화면에 쓸 설명과 공식 사이트. 둘 다 없을 수 있다.
+export function summarizeProfile(entity = {}) {
+  const description = (entity.description ?? '').replace(/\s+/g, ' ').trim();
+  const site = hostOf(entity.website);
+  return {
+    ...(description && { description: description.length > 300 ? `${description.slice(0, 300)}…` : description }),
+    ...(site && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(site) && { site }),
+  };
+}
+
 // "삼성전자 (Samsung)" 같은 이름은 괄호 안팎을 따로 별칭으로 둔다.
 export function aliasList(name, aliases = [], config = {}, id = null) {
   const raw = [name, ...aliases, ...(config.extraAliases?.[name] ?? config.extraAliases?.[id] ?? [])];

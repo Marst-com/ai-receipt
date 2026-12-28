@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMatcher, findBrands, pickCategory, buildReceipt, VERDICT, priceLinks, maskNoise } from '../site/analyze.js';
+import { findCategories } from '../site/analyze.js';
 
 const brands = {
   a: { name: '모카랩', aliases: ['MochaLab'] },
@@ -98,7 +99,7 @@ test('회사 이름만으로는 제품 분야를 밀어내지 않는다', () => 
 });
 
 test('제품은 가격비교 링크, 앱·서비스는 요금 검색 링크', () => {
-  assert.equal(priceLinks('products-electronics-audio', 'A & B').length, 2);
+  assert.equal(priceLinks('products-electronics-audio', 'A & B').length, 6);
   assert.match(priceLinks('products-food-coffee', 'A & B')[0].url, /query=A%20%26%20B$/);
   assert.equal(priceLinks('services-telecom-mvno', '모요').length, 1);
   assert.deepEqual(priceLinks('demo-coffee', '달빛원두'), []);
@@ -132,4 +133,17 @@ test('LG U+의 LG는 LG전자가 아니다', () => {
 test('크기 표기와 통신망 이름은 브랜드가 아니다', () => {
   const list = buildMatcher({ x: { name: '브라이튼 셀본 (24인치)', aliases: ['24인치', 'SKT', '서비스'] } });
   assert.deepEqual(findBrands('24인치 캐리어, SKT 망 서비스', list), []);
+});
+
+test('찾는 말로 분야를 고른다', () => {
+  const categories = [
+    { key: 'products-electronics-audio', name: '오디오 및 헤드폰', brands: [{ id: 1 }] },
+    { key: 'software-productivity-notes', name: '메모 및 노트 앱', brands: [{ id: 2 }] },
+  ];
+  const keys = (query, ids) => findCategories(categories, query, ids).map((c) => c.key);
+  assert.deepEqual(keys('가벼운 무선 이어폰 추천해줘'), ['products-electronics-audio']);
+  assert.deepEqual(keys('이어'), ['products-electronics-audio']);
+  assert.deepEqual(keys('노트북'), []);
+  assert.deepEqual(keys('소니 어때', [1]), ['products-electronics-audio']);
+  assert.equal(keys('').length, 2);
 });

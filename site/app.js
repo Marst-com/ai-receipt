@@ -12,7 +12,7 @@ const added = new Set();
 const removed = new Set();
 let receipt = null;
 let browse;
-let mode = 'check';
+let mode = 'browse';
 
 async function loadData() {
   for (const url of ['data/data.json', 'data/demo.json']) {
@@ -154,6 +154,10 @@ function setMode(next) {
 }
 $('tab-check').addEventListener('click', () => setMode('check'));
 $('tab-browse').addEventListener('click', () => setMode('browse'));
+// 검색창과 제목은 위에 늘 있으므로, 쓰거나 누르면 찾기 화면으로 온다.
+for (const [id, type] of [['search', 'focus'], ['home', 'click']]) {
+  $(id).addEventListener(type, () => mode !== 'browse' && setMode('browse'));
+}
 
 const canShare = Boolean(navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
 
@@ -247,7 +251,7 @@ try {
   $('demo-banner').hidden = !data.demo;
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));
   $('example').disabled = false;
-  browse = createBrowse(data, (next) => mode === 'browse' && show(next));
+  browse = createBrowse(data, matcher, (next) => mode === 'browse' && show(next));
   setMode(mode);
 } catch {
   $('status').textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';

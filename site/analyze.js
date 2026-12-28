@@ -148,12 +148,23 @@ export function priceLinks(categoryKey, name) {
     return [
       { label: '네이버 가격비교', url: `https://search.shopping.naver.com/search/all?query=${q}` },
       { label: '다나와', url: `https://search.danawa.com/dsearch.php?query=${q}` },
+      { label: '에누리', url: `https://price.enuri.com/search?keyword=${q}` },
+      { label: '쿠팡', url: `https://www.coupang.com/np/search?q=${q}` },
+      { label: '11번가', url: `https://search.11st.co.kr/pc/total-search?kwd=${q}` },
+      { label: 'G마켓', url: `https://www.gmarket.co.kr/n/search?keyword=${q}` },
     ];
   }
   const paid = /^(services-telecom|software-entertainment|software-education)/.test(categoryKey);
   const q = encodeURIComponent(paid ? `${name} 요금` : name);
   const label = paid ? '네이버에서 요금 찾아보기' : '네이버에서 찾아보기';
   return [{ label, url: `https://search.naver.com/search.naver?query=${q}` }];
+}
+
+// 가격 자료가 없으므로, 여러 판매처를 모으는 가격비교를 낮은 가격순으로 연다.
+export function lowestLink(categoryKey, name) {
+  if (!categoryKey.startsWith('products-')) return null;
+  const url = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(name)}&sort=price_asc`;
+  return { label: '최저가 보기', url };
 }
 
 export function buildReceipt(data, categoryKey, selectedIds, { browse = false } = {}) {
@@ -250,4 +261,55 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
     verdict,
     reasons: verdict === VERDICT.check ? reasons : [],
   };
+}
+
+// 분야 이름에 없는 흔한 검색어.
+const KEYWORDS = {
+  'products-electronics-audio': '이어폰 헤드폰 무선이어폰',
+  'products-electronics-phones': '휴대폰 핸드폰 스마트폰 태블릿',
+  'products-electronics-wearables': '워치 스마트워치 반지',
+  'products-home-air': '공기청정기 에어컨 난방',
+  'products-home-mattresses': '매트리스 침대',
+  'products-beauty-suncare': '선크림 썬크림 자외선',
+  'products-fashion-luggage': '캐리어 여행가방',
+  'products-pets-dog-food': '강아지 사료 간식',
+  'software-entertainment-videostreaming': 'ott 영상 드라마',
+  'software-entertainment-musicstreaming': '음악 노래',
+  'software-productivity-notes': '메모 노트',
+  'software-education-languages': '영어 일본어 외국어 공부',
+  'software-ecommerce-shopping': '쇼핑 오픈마켓',
+  'services-telecom-mvno': '알뜰폰 요금제 통신',
+  'products-electronics-computers': '노트북 컴퓨터 데스크탑',
+  'products-electronics-tvs': '티비 tv 모니터 텔레비전',
+  'products-electronics-gaming': '게이밍 게임기',
+  'products-electronics-power': '충전기 보조배터리',
+  'products-electronics-peripherals': '키보드 마우스',
+  'products-electronics-speakers': '스피커 블루투스스피커',
+  'products-home-vacuums': '청소기 로봇청소기',
+  'products-home-furniture': '가구 소파 책상 의자',
+  'products-home-appliances-small': '에어프라이어 믹서기 전기밥솥',
+  'products-beauty-skincare': '스킨케어 화장품 기초',
+  'products-beauty-haircare': '샴푸 헤어',
+  'products-fashion-shoes': '신발 운동화 스니커즈',
+  'products-food-coffee': '커피 원두',
+  'products-health-vitamins': '비타민 영양제 유산균',
+  'products-sports-running': '러닝화 런닝화 러닝',
+  'products-sports-camping': '캠핑 텐트 등산',
+};
+
+// "가벼운 무선 이어폰 추천해줘" 같은 말에서 분야를 찾는다. 찾는 말이 없으면 전부.
+export function findCategories(categories, query, brandIds = []) {
+  const text = query.toLowerCase().trim();
+  if (!text) return categories;
+  // "노트북"을 메모 앱의 "노트"로 읽지 않는다.
+  const textFor = (c) => (c.key === 'software-productivity-notes' ? text.replaceAll('노트북', ' ') : text);
+  const wordsOf = (c) => `${c.name} ${KEYWORDS[c.key] ?? ''}`.toLowerCase().split(/[\s·]+/)
+    .filter((w) => w.length > 1);
+  const named = categories.filter((c) => wordsOf(c).some((w) => textFor(c).includes(w)));
+  if (named.length) return named;
+  const ids = new Set(brandIds.map(String));
+  const branded = categories.filter((c) => c.brands.some((b) => ids.has(String(b.id))));
+  if (branded.length) return branded;
+  // 쓰는 중인 말("이어")도 걸리게 한다.
+  return categories.filter((c) => textFor(c).trim() && wordsOf(c).some((w) => w.includes(textFor(c).trim())));
 }
