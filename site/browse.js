@@ -120,9 +120,8 @@ export function createBrowse(data, matcher, onReceipt) {
   function meter(category, entry) {
     if (entry.agree == null) return el('p', 'AI 동의 데이터 없음', 'meter-text');
     const box = el('div', null, 'agree');
-    const bar = el('meter');
-    bar.max = category.models;
-    bar.value = entry.agree;
+    // 영수증과 같은 점 표시. 점 하나가 AI 모델 하나다.
+    const bar = el('span', '●'.repeat(entry.agree) + '○'.repeat(Math.max(0, category.models - entry.agree)), 'dots');
     bar.setAttribute('aria-hidden', 'true');
     box.append(
       el('small', 'AI 추천도'),
@@ -171,7 +170,7 @@ export function createBrowse(data, matcher, onReceipt) {
       red.className = 'lowest';
       buy.append(red);
     }
-    if (links.length > 1) buy.append(el('small', '판매처별 가격'));
+    if (links.length > 1) buy.append(el('small', '판매처에서 가격 보기'));
     if (links.length) buy.append(linkList(links));
     const check = el('label', null, 'keep');
     const box = el('input');

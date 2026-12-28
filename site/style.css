@@ -272,3 +272,23 @@ input[type="search"] {
 .doc a { color: #8a2314; }
 footer { margin-top: 24px; }
 main.wrap { overflow-x: clip; }
+
+/* 찾기: 장부처럼 빽빽하되 읽기 쉽게 */
+.tiles { border: 0; box-shadow: 0 2px 12px rgb(0 0 0 / 8%); }
+.toolbar { flex-wrap: nowrap; overflow-x: auto; }
+.toolbar button { flex: none; white-space: nowrap; }
+.card { margin-bottom: 10px; border: 0; box-shadow: 0 2px 10px rgb(0 0 0 / 8%); }
+.card h3 { font-size: 17px; letter-spacing: -0.3px; }
+.thumb { background: none; border: 1px solid #e4dfd2; border-radius: 4px; }
+.thumb b { border-radius: 3px 0 3px 0; }
+.agree .dots { color: #1c1b19; font-size: 15px; letter-spacing: 2px; }
+.agree > span:last-child { flex-basis: 100%; color: #5f5b53; }
+.lowest a { border-radius: 4px; min-height: 48px; }
+.buy .links { grid-template-columns: repeat(3, 1fr); }
+.links a { border-radius: 4px; justify-content: center; text-align: center; line-height: 1.25; }
+.keep { justify-content: flex-start; }
+@media (min-width: 760px) {
+  .tiles { columns: 2; column-gap: 40px; column-rule: 1px solid #d8d2c4; padding: 6px 22px; }
+  .tiles li { break-inside: avoid; border-top: 0 !important; border-bottom: 1px dashed #d8d2c4; }
+  .buy .links { grid-template-columns: 1fr 1fr; }
+}
