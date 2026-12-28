@@ -355,7 +355,7 @@ export function annotate(data, categoryKey, text, matches, selectedIds) {
       const change = rankChange(entry, data.rules.rankMove);
       const notes = [!known ? '모델별 데이터 없음'
         : majority ? `AI ${category.models}개 중 ${entry.agree}개 추천`
-          : `AI ${category.models}개 중 ${entry.agree}개만 자주 추천`];
+          : entry.agree ? `AI ${category.models}개 중 ${entry.agree}개만 자주 추천` : `AI ${category.models}개 중 자주 추천한 곳 없음`];
       if (change.status === 'moved') notes.push(`순위 ${entry.previousRank}위→${entry.rank}위`);
       part.note = notes.join(' · ');
       part.red = !majority || change.status === 'moved';
