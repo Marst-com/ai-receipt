@@ -140,7 +140,7 @@ export function sampleHtml(data) {
   const insert = missing ? `<p class="insert">${note(missing, missingSlug, '')}</p>` : '';
   const week = data.weekStart ? `${esc(data.weekStart)} 주 측정 · ` : '';
   return `<h2>이렇게 표시해 드려요</h2>
-<p class="hint">아래 답은 설명하려고 지은 예시 글이고, 빨간 표시와 숫자는 실제 이번 주 데이터예요.</p>
+<p class="hint">빨간 표시, 숫자, 링크는 모두 이번 주 GenRank.com 실제 데이터예요. 답 글만 보여 드리려고 미리 써 두었어요.</p>
 <div class="paper">${paper}${insert}</div>
 <p class="hint">사기 전에 다시 볼 곳 ${red}개 · ${week}출처: GenRank.com · ${ext(genrankUrl('c', category.key), `${category.name} 순위 원본`)}</p>
 <p class="hint">${esc(WARNING)}</p>`;

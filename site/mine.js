@@ -331,7 +331,8 @@ export function renderMine(box, data) {
     }
     const points = score(rows);
     bar.hidden = false;
-    bar.textContent = `${rows.length}개 채점 · ${points ?? '-'}점 · 영수증 보기 ↓`;
+    // 순위 밖만 골라 점수가 없을 때는 점수 자리를 비우지 않고 그렇게 말한다.
+    bar.textContent = points == null ? `${rows.length}개 담음 · 채점할 수 없어요 · 영수증 보기 ↓` : `${rows.length}개 채점 · ${points}점 · 영수증 보기 ↓`;
     const { up, down } = movement(rows);
     const receipt = el('article', '', 'receipt mine-receipt');
     const list = el('ul', '', 'owned-list');
@@ -352,7 +353,7 @@ export function renderMine(box, data) {
     paper.replaceChildren(
       el('h3', '2. 내 영수증', 'step-title'),
       receipt,
-      button('친구랑 점수 겨루기', 'ask', () => send(`내 물건 AI 픽 점수 ${points ?? '-'}점. 너는 몇 점?\n${mine()}`, note)),
+      button('친구랑 점수 겨루기', 'ask', () => send(`${points == null ? '내 물건은 AI 순위 밖이래.' : `내 물건 AI 픽 점수 ${points}점.`} 너는 몇 점?\n${mine()}`, note)),
       ...(canShare ? [button('영수증 그림 보내기', 'plain', () => drawReceipt(mineReceipt(data, rows)).toBlob(async (blob) => {
         try {
           await navigator.share({ files: [new File([blob], 'ai-my-things.png', { type: 'image/png' })], text: `너는 몇 점? ${mine()}` });
@@ -372,7 +373,8 @@ export function renderMine(box, data) {
     const theirs = rowsOf(friend);
     const mine = rowsOf(picks);
     const panel = el('div', '', 'versus');
-    panel.append(el('p', mine.length ? `친구 ${score(theirs) ?? '-'}점 · 나 ${score(mine) ?? '-'}점` : `친구는 ${score(theirs) ?? '-'}점이에요. 아래에서 내 것을 골라 겨뤄 보세요.`, 'versus-score'));
+    const said = (rows) => (score(rows) == null ? '채점 불가' : `${score(rows)}점`);
+    panel.append(el('p', mine.length ? `친구 ${said(theirs)} · 나 ${said(mine)}` : `친구 점수: ${said(theirs)}. 아래에서 내 것을 골라 겨뤄 보세요.`, 'versus-score'));
     const { win, lose, draw: even } = duel(mine, theirs);
     if (win + lose + even) panel.append(el('p', `같은 분야 대결: ${win}승 ${even}무 ${lose}패`, 'versus-score'));
     const list = el('ul');

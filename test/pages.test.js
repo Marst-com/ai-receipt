@@ -34,7 +34,7 @@ test('첫 화면의 결과 예시는 빠진 1등을 근거 링크, 측정 주와
   assert.match(html, /빠졌어요! 1등은 가나/);
   assert.match(html, /genrank\.com\/ko-kr\/e\/gana/);
   assert.match(html, /2026-12-27 주 측정/);
-  assert.match(html, /지은 예시 글/);
+  assert.match(html, /답 글만 보여 드리려고 미리 써 두었어요/);
   assert.equal(sampleHtml({ demo: true }), '');
 });
 
