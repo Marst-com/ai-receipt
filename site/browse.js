@@ -277,6 +277,7 @@ export function createBrowse(data, matcher, onReceipt) {
     sort = 'rank';
     shown = PAGE;
     asked = 0;
+    $('result').hidden = true; // 다른 분야로 가면 영수증은 접는다.
     const category = data.categories.find((c) => c.key === key);
     const ordered = [...(category?.brands ?? [])].sort(SORTS.rank);
     picked = new Set(ordered.slice(0, 3).map((e) => String(e.id)));
@@ -346,7 +347,10 @@ export function createBrowse(data, matcher, onReceipt) {
       renderCards();
     });
   }
-  $('to-receipt').addEventListener('click', () => $('result').scrollIntoView({ block: 'start' }));
+  $('to-receipt').addEventListener('click', () => {
+    $('result').hidden = false;
+    $('result').scrollIntoView({ block: 'start' });
+  });
   $('more').addEventListener('click', () => {
     shown += PAGE;
     renderCards();
