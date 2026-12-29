@@ -98,7 +98,11 @@ export function createShows({ fetchImpl = fetch, wait = sleep, gap = 520, today 
         tried.add(candidate.imdb);
         const id = candidate.tvm ?? (await tv(`/lookup/shows?imdb=${candidate.imdb}`))?.id;
         const show = id ? await load(Number(id)) : null;
-        if (fits(show)) { hit = show; ko = candidate.ko ?? null; break; }
+        if (!fits(show)) continue;
+        // 이름이 같은 작품이 여럿이면 규칙이 먼저 보라는 언어를 고르고, 없으면 가장 널리 알려진 것을 고른다.
+        const wanted = !rule.first || show.language === rule.first;
+        if (!hit || wanted) { hit = show; ko = candidate.ko ?? null; }
+        if (wanted) break;
       }
       for (const title of hit ? [] : titles) {
         for (const { show } of ((await tv(`/search/shows?q=${encodeURIComponent(title)}`)) ?? []).slice(0, 3)) {

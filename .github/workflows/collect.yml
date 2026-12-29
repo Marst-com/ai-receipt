@@ -34,8 +34,8 @@ jobs:
         id: cache
         with:
           path: site/data/data.json
-          key: shows-${{ github.run_id }}
-          restore-keys: shows-
+          key: shows2-${{ github.run_id }}
+          restore-keys: shows2-
 
       - name: Collect
         id: collect
@@ -48,7 +48,7 @@ jobs:
         if: steps.collect.outcome == 'success' && hashFiles('site/data/data.json') != ''
         with:
           path: site/data/data.json
-          key: shows-${{ github.run_id }}
+          key: shows2-${{ github.run_id }}
 
       - run: node scripts/pages.mjs
 

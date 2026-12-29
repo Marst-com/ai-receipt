@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assemble, collect, createClient, tellsLength } from '../scripts/collect.mjs';
+import { assemble, collect, createClient, ruleFor, tellsLength } from '../scripts/collect.mjs';
 import { allowed, createShows, readTitle, seasonsOf } from '../scripts/shows.mjs';
 
 const json = (status, body, headers = {}) =>
@@ -43,6 +43,27 @@ test('방송한 정규 회차만 시즌별로 남기고, 길이를 모르면 버
 test('분야의 언어와 형식이 맞는 작품만 잇는다', () => {
   assert.equal(allowed({ languages: ['Japanese'], type: 'Animation' }, { language: 'Japanese', type: 'Scripted' }), false);
   assert.equal(allowed({ not: ['Korean'] }, { language: 'English', type: 'Scripted' }), true);
+});
+
+test('질문에 적힌 말이 분야보다 먼저 언어를 정한다', () => {
+  const words = [{ word: '미드|영국', languages: ['English'] }];
+  assert.deepEqual(ruleFor({ first: 'Korean' }, words, '의학 미드 추천해 줘'), { languages: ['English'] });
+  assert.equal(ruleFor({ first: 'Korean' }, words, '역대 최고의 드라마는?').first, 'Korean');
+  assert.equal(ruleFor({ type: 'Documentary' }, words, '영국 다큐 추천해 줘').type, 'Documentary');
+});
+
+test('이름이 같은 작품이 여럿이면 먼저 볼 언어를 고르고, 없으면 널리 알려진 것을 고른다', async () => {
+  const languages = { 1: 'Danish', 2: 'Korean' };
+  const row = (id, links) => ({ n: { value: '킹덤' }, imdb: { value: `tt${id}` }, tvm: { value: String(id) }, links: { value: String(links) } });
+  const fetchImpl = async (url) => {
+    if (String(url).includes('wikidata')) return json(200, { results: { bindings: [row(1, 30), row(2, 20)] } });
+    const id = Number(String(url).match(/shows\/(\d+)/)[1]);
+    return json(200, { id, name: 'Kingdom', language: languages[id], premiered: '2019-01-01', _embedded: { episodes: [{ season: 1, airdate: '2019-01-01', runtime: 60 }] } });
+  };
+  const id = async (rule) => (await createShows({ fetchImpl, wait: async () => {} }).match([{ name: '킹덤', rule }])).get('킹덤').id;
+  assert.equal(await id({ first: 'Korean' }), 2);
+  assert.equal(await id({}), 1);
+  assert.equal(await id({ first: 'Chinese' }), 1);
 });
 
 test('위키데이터에 없으면 TVmaze에서 별칭이 정확히 같은 것만 받는다', async () => {

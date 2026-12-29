@@ -46,7 +46,8 @@ function start(data) {
   const shows = data.shows;
   const now = new Date();
   const fact = bingeFact(data);
-  const questions = questionsOf(data);
+  // 하룻밤에 끝나는지 세는 질문을 맨 앞에 둔다.
+  const questions = questionsOf(data).sort((a, b) => (b.slug === fact?.question.slug) - (a.slug === fact?.question.slug));
   const saved = store.get('state');
   const linked = readHash(location.hash, data);
   const first = fact?.question ?? questions[0];

@@ -1,10 +1,17 @@
 {
   "categories": [
     { "key": "content-tv-kdramas", "languages": ["Korean"] },
-    { "key": "content-tv-drama", "not": ["Korean"] },
+    { "key": "content-tv-drama", "first": "Korean" },
     { "key": "content-tv-jdramas", "languages": ["Japanese"], "type": "Scripted" },
     { "key": "content-tv-anime", "languages": ["Japanese"], "type": "Animation" },
-    { "key": "content-tv-comedy", "not": [] },
-    { "key": "content-tv-docseries", "not": [] }
+    { "key": "content-tv-comedy", "not": ["Korean"] },
+    { "key": "content-tv-docseries", "type": "Documentary" }
+  ],
+  "words": [
+    { "word": "미드|영국", "languages": ["English"] },
+    { "word": "일드|일본", "languages": ["Japanese"] },
+    { "word": "중국|대만", "languages": ["Chinese"] },
+    { "word": "한국|K-", "languages": ["Korean"] },
+    { "word": "요즘 웃긴", "first": "Korean", "not": [] }
   ]
 }

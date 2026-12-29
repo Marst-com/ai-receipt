@@ -63,6 +63,12 @@ export async function readQuestions(client, key) {
   return { name: list.category?.name_ko ?? key, questions };
 }
 
+// 질문에 "미드", "일드"가 적혀 있으면 분야보다 그 말이 정한 언어를 따른다.
+export function ruleFor(category, words, text) {
+  const { word, ...rest } = (words ?? []).find((w) => new RegExp(w.word).test(text)) ?? {};
+  return { ...(category.type && { type: category.type }), ...(word ? rest : { languages: category.languages, first: category.first, not: category.not }) };
+}
+
 const hangul = (text) => /[가-힣]/.test(text ?? '');
 
 // 같은 작품이 여러 이름으로 나와도 답 하나에서는 한 번만 센다.
@@ -71,12 +77,12 @@ export function assemble(categories, matches) {
   const unknown = new Set();
   const out = categories.map(({ key, name, questions }) => ({
     key, name,
-    questions: questions.map(({ slug, text, models, told, answers }) => {
+    questions: questions.map(({ slug, text, models, told, answers, scope = key }) => {
       const picks = new Map();
       for (const answer of answers) {
         const seen = new Set();
         for (const entity of answer) {
-          const found = matches.get(`${key}|${entity.name}`);
+          const found = matches.get(`${scope}|${entity.name}`);
           if (!found) { unknown.add(entity.name); continue; }
           const show = shows[found.id] ??= { ...found, names: {} };
           const label = show.names[entity.name] ??= { count: 0, slug: entity.slug };
@@ -116,10 +122,22 @@ export async function collect(client, shows, config, log = console.log) {
   if (!raw.length) throw failure ?? new Error('받은 질문이 없습니다.');
   const matches = new Map();
   for (const { key, rule, questions } of raw) {
-    const names = [...new Set(questions.flatMap((q) => q.answers.flat().map((e) => e.name)))];
-    const found = await shows.match(names.map((name) => ({ name, rule })));
-    for (const [name, show] of found) matches.set(`${key}|${name}`, show);
-    log(`${key}: 질문 ${questions.length}, 이름 ${names.length}, 길이를 찾은 이름 ${found.size}`);
+    const scopes = new Map();
+    for (const q of questions) {
+      const use = ruleFor(rule, config.words, q.text);
+      q.scope = `${key}|${JSON.stringify(use)}`;
+      if (!scopes.has(q.scope)) scopes.set(q.scope, { use, names: new Set() });
+      for (const entity of q.answers.flat()) scopes.get(q.scope).names.add(entity.name);
+    }
+    let asked = 0;
+    let linked = 0;
+    for (const [scope, { use, names }] of scopes) {
+      const found = await shows.match([...names].map((name) => ({ name, rule: use })));
+      for (const [name, show] of found) matches.set(`${scope}|${name}`, show);
+      asked += names.size;
+      linked += found.size;
+    }
+    log(`${key}: 질문 ${questions.length}, 이름 ${asked}, 길이를 찾은 이름 ${linked}`);
   }
   const weeks = raw.flatMap((c) => c.questions.map((q) => q.week)).filter(Boolean).sort();
   return { demo: false, weekStart: weeks.at(-1) ?? null, collectedAt: new Date().toISOString(), ...assemble(raw, matches) };
