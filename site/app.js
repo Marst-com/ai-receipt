@@ -1,6 +1,7 @@
 import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate, genrankUrl } from './analyze.js';
 import { createBrowse, linkList } from './browse.js';
 import { renderReceipt, drawReceipt } from './receipt.js';
+import { renderQuiz, renderFindings } from './quiz.js';
 
 const $ = (id) => document.getElementById(id);
 const answer = $('answer');
@@ -86,7 +87,7 @@ function analyze() {
   const matches = findBrands(text, matcher);
   const blank = !text.trim();
 
-  $('sample').hidden = !blank;
+  $('intro').hidden = !blank;
   $('unsupported').hidden = blank || matches.length > 0;
   $('found').hidden = blank || matches.length === 0;
   $('result').hidden = true;
@@ -148,7 +149,7 @@ function show(next) {
   $('proof').replaceChildren();
   $('prices').replaceChildren();
   $('save').hidden = $('ask').hidden = !next.question;
-  $('sample').hidden = true;
+  $('intro').hidden = true;
   $('share').hidden = !next.question || !canShare;
 }
 
@@ -278,11 +279,23 @@ $('ask').addEventListener('click', async () => {
 });
 
 $('example').disabled = true;
+$('jump').addEventListener('click', () => {
+  $('answer').scrollIntoView({ block: 'center' });
+  answer.focus({ preventScroll: true });
+});
+$('retry').addEventListener('click', () => location.reload());
 try {
   data = await loadData();
   matcher = buildMatcher(data.brands);
   $('status').hidden = true;
   $('demo-banner').hidden = !data.demo;
+  // 주간 수집이 실패하면 지난 측정이 남는다. 그 사실을 화면에서 알린다.
+  if (!data.demo && Date.now() - Date.parse(data.collectedAt) > 9 * 86400000) {
+    $('stale').textContent = `새 주 데이터를 아직 받아 오지 못했어요. ${data.weekStart} 주 측정을 보여 드려요.`;
+    $('stale').hidden = false;
+  }
+  renderQuiz($('quiz'), data);
+  renderFindings($('findings'), data);
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));
   $('example').disabled = false;
   // 찾기에서 담은 것을 들고 답변 확인 탭으로 옮겨 영수증을 만든다.
@@ -290,13 +303,13 @@ try {
     answer.value = '';
     reset();
     setMode('check');
-    $('sample').hidden = true;
     show(buildReceipt(data, categoryKey, ids, { browse: true }));
     showPrices(categoryKey, ids);
     $('receipt').scrollIntoView({ block: 'start' });
   });
   setMode(mode);
 } catch {
-  $('status').textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
+  $('status').textContent = '데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+  $('retry').hidden = false;
   $('status').hidden = false;
 }

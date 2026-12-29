@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { genrankUrl, rankChange, priceLinks, SOURCE_LABELS } from '../site/analyze.js';
+import { findings } from '../site/quiz.js';
 
 const root = new URL('../site/', import.meta.url);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -98,6 +99,21 @@ ${links ? `<p>가격 확인: ${links}</p>` : ''}
   return files;
 }
 
+// 첫 화면의 발견을 자바스크립트 없이도 읽히게 HTML로 만든다.
+export function findingsHtml(data) {
+  const { total, split, categories, weak } = findings(data);
+  if (!total) return '';
+  const week = data.weekStart ? `${esc(data.weekStart)} 주 측정 · ` : '';
+  const questions = split.map((q) => `<li>${ext(genrankUrl('q', q.slug), q.text)} — 가장 많은 이름도 ${q.models}곳 중 ${q.picks[0].count}곳</li>`).join('');
+  const weakest = weak.map((w) => `<li>${ext(genrankUrl('c', w.key), w.category)} — 1위 ${esc(data.brands[w.id].name)}, AI ${w.models}곳 중 ${w.agree}곳</li>`).join('');
+  return `<h2>이번 주에 세어 보고 알게 된 것</h2>
+<p class="fact">AI에게 물은 질문 ${total}개 중 ${split.length}개는, 절반을 넘는 AI가 똑같이 고른 이름이 하나도 없었어요.</p>
+<details><summary>근거: 그런 질문 ${split.length}개 보기</summary><ul>${questions}</ul></details>
+<p class="fact">분야 ${categories}곳 중 ${weak.length}곳은, 1위조차 AI 절반 이하만 자주 추천해요.</p>
+<details><summary>근거: 그런 분야 ${weak.length}곳 보기</summary><ul>${weakest}</ul></details>
+<p class="hint">${week}출처: GenRank.com · 세는 것은 이 앱의 계산이에요.</p>`;
+}
+
 // 공유 그림: 영수증 모양. 글꼴 없이 사각형만으로 그린다.
 export function ogImage() {
   const W = 1200;
@@ -176,7 +192,9 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     }).join('');
     const html = await readFile(index, 'utf8');
     const summary = `분야별 페이지 ${data.categories.length}개${data.weekStart ? ` · ${data.weekStart} 주 측정` : ''} · 출처: GenRank.com`;
-    await writeFile(index, html.replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
+    const found = findingsHtml(data);
+    const shown = found ? html.replace('id="findings" class="findings" hidden><!--findings-->', () => `id="findings" class="findings">${found}`) : html;
+    await writeFile(index, shown.replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
   }
   console.log(`페이지 ${files.size}개를 만들었습니다.`);
 }

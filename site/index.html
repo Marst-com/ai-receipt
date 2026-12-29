@@ -7,10 +7,10 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>AI 추천 영수증 — AI가 추천한 것, 사기 전에 확인</title>
-  <meta name="description" content="AI에게 들은 추천에 빠진 1위가 있는지, 몇 개의 AI가 정말 추천하는지 사기 전에 영수증으로 확인하세요.">
+  <title>AI 6곳은 뭘 골랐을까? 맞혀 보고, 사기 전에 확인 — AI 추천 영수증</title>
+  <meta name="description" content="AI 6곳이 뭘 골랐는지 맞혀 보는 주간 문제. 사기 전에 받은 AI 추천 답변을 붙여넣으면 빠진 1위와 일부만 추천한 곳을 짚어 드려요.">
   <meta property="og:title" content="AI 추천 영수증">
-  <meta property="og:description" content="AI 답변을 붙여넣으면 빠진 1위에 빨간펜을 쳐 드려요.">
+  <meta property="og:description" content="맞혀 보세요. AI마다 답이 갈립니다. 받은 답변은 빨간펜으로 검사해 드려요.">
   <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og.png">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -32,8 +32,17 @@
     </p>
 
     <div id="check">
+    <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
+    <p id="stale" class="banner" hidden></p>
+    <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
+    <div id="intro">
+      <h2 class="hero">사기 전에 맞혀 보세요.<br>AI 6곳은 <em>뭘 골랐을까?</em></h2>
+      <p class="lead">고르면 바로 AI들의 답이 펼쳐져요. 받은 AI 추천 답변이 있다면 <button type="button" id="jump" class="link">붙여넣어 검사하기</button></p>
+      <section id="quiz" class="quiz" aria-live="polite" hidden></section>
+      <section id="findings" class="findings" hidden><!--findings--></section>
+    </div>
     <section class="compose">
-      <h2 class="hero">결제 전에,<br>AI 답변에 <em>빨간펜.</em></h2>
+      <h2>받은 AI 답변, 결제 전에 <em>빨간펜</em></h2>
       <p class="lead">AI가 골라 준 걸 사기 직전이라면 그 답변을 붙여넣으세요. 빠진 1위와 일부 AI만 추천한 곳을 짚어 드려요.</p>
       <label for="answer" class="sr">AI가 해준 추천 답변</label>
       <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
@@ -45,13 +54,6 @@
       </div>
       <p class="hint">붙여넣은 글은 이 브라우저 안에서만 분석하고, 전송하거나 저장하지 않아요. 순위는 AI 6곳의 주간 데이터예요.</p>
     </section>
-    <figure id="sample" class="paper sample">
-      <figcaption>이렇게 표시돼요 (가상의 예시)</figcaption>
-      <p>"<mark class="weak">A 이어폰</mark><span class="note red">AI 6개 중 1개만 자주 추천</span>을 추천해요. <mark>B 이어폰</mark><span class="note">AI 6개 중 4개 추천</span>도 좋아요."</p>
-      <p class="insert">빠진 1위: C 이어폰</p>
-    </figure>
-    <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
-
     <section id="unsupported" hidden>
       <h2>아직 다루지 않는 분야예요</h2>
       <p>지금 지원하는 분야</p>
