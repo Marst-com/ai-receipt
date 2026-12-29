@@ -4,21 +4,21 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { genrankUrl, rankChange, priceLinks, SOURCE_LABELS } from '../site/analyze.js';
-import { homeHtml, SITUATIONS, situationsFor, findingsHtml } from '../site/cart.js';
+import { homeHtml, flipsHtml, casesOf, catalogOf, trialOf, tally, flipText, encodeTrial, docketStats, statsText } from '../site/court.js';
 
 const root = new URL('../site/', import.meta.url);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const safe = (slug) => typeof slug === 'string' && /^[^/\\?#%:*"<>|]{1,120}$/.test(slug) && !/^\.+$/.test(slug);
 const ext = (url, label) => `<a href="${esc(url)}" rel="noopener">${esc(label)}</a>`;
 
-function page({ title, description, path, base, depth, body, week, image = 'og.png' }) {
+function page({ title, description, path, base, depth, body, week, image = 'og/main.png' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} | AI 추천 영수증</title>
+<title>${esc(title)} | 살까 말까 재판</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -31,9 +31,9 @@ function page({ title, description, path, base, depth, body, week, image = 'og.p
 </head>
 <body>
 <main class="wrap doc">
-<p><a href="${up}">AI 추천 영수증</a></p>
+<p><a href="${up}">살까 말까 재판</a></p>
 ${body}
-<footer><p>${week ? `${esc(week)} 주 측정 · ` : ''}출처: ${ext('https://www.genrank.com/ko-kr', 'GenRank.com')} · 합계와 판정은 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요.</p></footer>
+<footer><p>${week ? `${esc(week)} 주 측정 · ` : ''}출처: ${ext('https://www.genrank.com/ko-kr', 'GenRank.com')} · 사건 구성과 집계는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요.</p></footer>
 </main>
 </body>
 </html>
@@ -48,13 +48,43 @@ export function buildPages(data, base) {
   const brandPath = (id) => (safe(data.brands[id]?.slug) ? `e/${data.brands[id].slug}/` : null);
   const brandLink = (id, name) => (brandPath(id) ? `<a href="../../${esc(encodeURI(brandPath(id)))}">${esc(name)}</a>` : esc(name));
   const rankings = new Map();
-  // 이 분야가 담기는 장바구니로 잇는다.
-  const cartLinks = (key) => {
-    const found = SITUATIONS.filter((s) => s.items.some(([k]) => k === key));
-    return found.length
-      ? found.map((s) => `<a href="../../#s=${s.key}">${esc(s.name)} 장바구니</a>`).join(' · ')
-      : '<a href="../../">상황별 장바구니</a>';
-  };
+  // 후보가 둘 이상인 질문은 법정으로 잇는다.
+  const cases = new Map(casesOf(data).map((c) => [c.question, c]));
+  const trial = (c) => `../../#${encodeTrial({ key: c.category.key, a: c.picks[0].pid, b: c.picks[1].pid, q: [c.qid] })}`;
+
+  // 같은 답에 나온 상위 두 곳은 "A vs B"로 많이 찾으므로 비교 페이지를 따로 둔다.
+  const catalog = catalogOf(data);
+  const versus = new Map();
+  for (const c of cases.values()) {
+    const [x, y] = c.picks.slice(0, 2).map((p) => p.pid).sort();
+    const found = safe(c.category.key) && trialOf(catalog, c.category.key, x, y);
+    if (!found) continue;
+    const { a, b, rows } = found;
+    const slugs = `${a.slug}-vs-${b.slug}`;
+    const path = `vs/${safe(a.slug) && safe(b.slug) && safe(slugs) ? slugs : `${c.category.key}-${x}-${y}`}/`;
+    versus.set(c.question, { path, title: `${a.name} vs ${b.name}` });
+    if (files.has(`${path}index.html`)) continue;
+    const all = rows.map((r) => r.qid);
+    const sum = tally(rows, all);
+    const flip = flipText(found, sum, '아래 질문을 합치면');
+    const side = (p) => {
+      const links = priceLinks(c.category.key, p.name).map((l) => ext(l.url, l.label)).join(' · ');
+      return `<h2>${p.slug ? ext(genrankUrl('e', p.slug), p.name) : esc(p.name)}</h2>
+${p.rank == null ? '' : `<p>${esc(c.category.name)} 분야 ${p.rank}위</p>`}${p.description ? `<p>${esc(p.description)}</p>` : ''}
+${links ? `<p>가격 확인: ${links}</p>` : ''}`;
+    };
+    add(path, {
+      title: `${a.name} vs ${b.name}: AI는 누구를 더 추천할까`,
+      description: `질문 ${sum.n}개에서 AI 추천 ${a.name} ${sum.a}표, ${b.name} ${sum.b}표. 어떤 상황에 누가 더 추천받는지 확인하세요.`,
+      body: `<h1>${esc(a.name)} vs ${esc(b.name)}</h1>
+<p><strong>질문 ${sum.n}개 합계: ${esc(a.name)} ${sum.a}표, ${esc(b.name)} ${sum.b}표</strong> (질문마다 AI ${c.question.models}개)</p>
+${flip ? `<p>${esc(flip)}</p>` : ''}
+<p><a href="${esc(`../../#${encodeTrial({ key: c.category.key, a: x, b: y })}`)}">내 쓰임새와 값을 넣고 재판하기</a></p>
+<ul>${rows.map((r) => `<li>${ext(genrankUrl('q', r.question.slug), r.question.text)}: ${esc(a.name)} ${r.va}표, ${esc(b.name)} ${r.vb}표</li>`).join('')}</ul>
+${side(a)}
+${side(b)}`,
+    });
+  }
 
   for (const category of data.categories) {
     if (!safe(category.key)) continue;
@@ -70,8 +100,8 @@ export function buildPages(data, base) {
       if (own) {
         add(own, {
           title: q.text,
-          description: `"${q.text}"에 AI가 답한 이름: ${q.picks.map((p) => p.name).join(', ')}`,
-          body: `<h1>${esc(q.text)}</h1><ol>${picks}</ol><p>${ext(genrankUrl('q', q.slug), 'GenRank.com에서 이 질문 보기')}</p><p><a href="../../c/${esc(category.key)}/">${esc(category.name)} 전체</a></p><p>${cartLinks(category.key)}</p>`,
+          description: cases.has(q) ? `AI 추천 ${cases.get(q).picks.slice(0, 2).map((c) => `${c.name} ${c.count}표`).join(' 대 ')}. 당신의 판결은?` : `"${q.text}"에 AI가 답한 이름: ${q.picks.map((p) => p.name).join(', ')}`,
+          body: `<h1>${esc(q.text)}</h1><ol>${picks}</ol><p>${ext(genrankUrl('q', q.slug), 'GenRank.com에서 이 질문 보기')}</p><p><a href="../../c/${esc(category.key)}/">${esc(category.name)} 전체</a></p>${cases.has(q) ? `<p><a href="${esc(trial(cases.get(q)))}">이 사건 재판 열기</a></p>` : ''}${versus.has(q) ? `<p><a href="../../${esc(encodeURI(versus.get(q).path))}">${esc(versus.get(q).title)} 비교</a></p>` : ''}`,
         });
       }
       return `<li>${own ? `<a href="../../${esc(encodeURI(own))}">${esc(q.text)}</a>` : esc(q.text)}</li>`;
@@ -80,30 +110,9 @@ export function buildPages(data, base) {
       title: `${category.name} AI 추천`,
       description: `${category.name}에서 AI가 많이 추천한 곳: ${top}`,
       body: `<h1>${esc(category.name)} AI 추천</h1>
-<p>${cartLinks(category.key)} · ${ext(genrankUrl('c', category.key), 'GenRank.com 순위 원본')}</p>
+<p><a href="../../">살까 말까 재판 열기</a> · ${ext(genrankUrl('c', category.key), 'GenRank.com 순위 원본')}</p>
 <ol>${ordered.map((e) => `<li>${brandLink(e.id, data.brands[e.id].name)}${e.agree == null ? '' : ` — AI ${category.models}개 중 ${e.agree}개가 자주 추천`}, ${esc(rankChange(e, data.rules.rankMove).text)}</li>`).join('')}</ol>
 ${questions ? `<h2>AI에게 물은 질문</h2><ul>${questions}</ul>` : ''}`,
-    });
-  }
-
-  // 상황 장바구니마다 주소와 미리보기가 따로 있는 페이지.
-  for (const s of situationsFor(data)) {
-    const rows = s.list.map((item) => {
-      const top = item.options[0];
-      const source = item.question ? genrankUrl('q', item.question.slug) : genrankUrl('c', item.category.key);
-      const name = top.slug ? ext(genrankUrl('e', top.slug), top.name) : esc(top.name);
-      return `<li>${esc(item.label)}: ${name} — ${ext(source, `AI ${top.models}개 중 ${top.count}개`)}${item.question ? `<br><small>“${esc(item.question.text)}”</small>` : ''}</li>`;
-    }).join('');
-    add(`s/${s.key}/`, {
-      title: `${s.name} 장바구니: 살 것 ${s.list.length}가지`,
-      description: s.list.map((i) => `${i.label} ${i.options[0].name}`).join(', ').slice(0, 150),
-      image: `og/${s.key}.png`,
-      body: `<h1>${esc(s.name)} 장바구니</h1>
-<p><a href="../../#s=${s.key}">이 장바구니 열고 체크하기</a></p>
-${findingsHtml(data, s.list)}
-<h2>담기는 것</h2>
-<ul>${rows}</ul>
-<p>${week ? `${esc(week)} 주 측정 · ` : ''}출처: GenRank.com</p>`,
     });
   }
 
@@ -157,42 +166,25 @@ function png(W, H, draw) {
     chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const ink = [28, 27, 25];
-const red = [200, 50, 30];
+const night = [23, 19, 16];
+const brass = [207, 168, 98];
+const seal = [200, 54, 43];
 
-// 공유 그림: 영수증 모양.
-export const ogImage = () => png(1200, 630, (rect) => {
-  rect(0, 0, 1200, 630, [241, 238, 230]);
-  rect(390, 50, 420, 580, [255, 255, 255]);
-  rect(470, 110, 260, 28, ink);
-  for (let k = 0; k < 6; k++) {
-    rect(430, 190 + k * 48, 150 + ((k * 53) % 90), 14, ink);
-    rect(690, 190 + k * 48, 80, 14, ink);
-  }
-  for (let x = 430; x < 770; x += 24) rect(x, 480, 12, 4, ink);
-  rect(500, 515, 200, 8, red);
-  rect(500, 587, 200, 8, red);
-  rect(500, 515, 8, 80, red);
-  rect(692, 515, 8, 80, red);
-  rect(535, 545, 130, 20, red);
-});
-
-// 홈 화면 아이콘: 빨간 바탕에 영수증과 체크 줄.
+// 홈 화면 아이콘: 어두운 바탕에 의사봉.
 export const iconImage = (size) => png(size, size, (rect) => {
   const at = (n) => Math.round((n / 100) * size);
   const box = (x, y, w, h, color) => rect(at(x), at(y), at(w), at(h), color);
-  box(0, 0, 100, 100, red);
-  box(24, 16, 52, 68, [255, 255, 255]);
-  for (const y of [30, 46, 62]) {
-    box(32, y, 8, 8, red);
-    box(46, y + 2, 22, 4, ink);
-  }
+  box(0, 0, 100, 100, night);
+  box(22, 22, 56, 24, brass);
+  box(30, 18, 6, 32, brass);
+  box(64, 18, 6, 32, brass);
+  box(46, 46, 8, 30, brass);
+  box(24, 78, 52, 8, seal);
 });
 
 async function main() {
   const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? '').split('/');
   const base = repo ? `https://${owner.toLowerCase()}.github.io/${repo}/` : 'http://localhost:4180/';
-  await writeFile(new URL('og.png', root), ogImage());
   for (const size of [180, 192, 512]) await writeFile(new URL(`icon-${size}.png`, root), iconImage(size));
   let data;
   try {
@@ -227,7 +219,8 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     const html = await readFile(index, 'utf8');
     const summary = `분야별 페이지 ${data.categories.length}개${data.weekStart ? ` · ${data.weekStart} 주 측정` : ''} · 출처: GenRank.com`;
     const found = homeHtml(data);
-    await writeFile(index, html.replace('<!--carts-->', () => found).replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
+    const stats = statsText(docketStats(casesOf(data)));
+    await writeFile(index, html.replace('<!--flips-->', () => flipsHtml(data)).replace('<!--cases-->', () => found).replace('<!--stats-->', () => esc(stats)).replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
   }
   const version = process.env.GITHUB_SHA?.slice(0, 8);
   if (repo && version) {

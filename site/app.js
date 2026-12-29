@@ -1,4 +1,4 @@
-import { renderCart } from './cart.js';
+import { renderCourt } from './court.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,7 +13,7 @@ async function loadData() {
 }
 
 const slow = setTimeout(() => {
-  $('status').textContent = '데이터를 받는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요.';
+  $('status').textContent = '사건 기록을 받는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요.';
 }, 4000);
 $('retry').addEventListener('click', () => location.reload());
 
@@ -29,7 +29,7 @@ try {
     $('stale').textContent = `새 주 데이터를 아직 받아 오지 못했어요. ${data.weekStart} 주 측정을 보여 드려요.`;
     $('stale').hidden = false;
   }
-  renderCart({ intro: $('intro'), app: $('app'), list: $('list') }, data);
+  renderCourt({ intro: $('intro'), app: $('app'), list: $('list') }, data);
 } catch {
   clearTimeout(slow);
   $('status').textContent = '데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';

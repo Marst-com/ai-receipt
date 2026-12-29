@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPages, ogImage, iconImage, stamp } from '../scripts/pages.mjs';
+import { buildPages, iconImage, stamp } from '../scripts/pages.mjs';
 
 const data = {
   weekStart: '2026-12-27',
@@ -24,26 +24,27 @@ test('분야·브랜드·질문 페이지에 내용, 출처, GenRank 링크가 �
   assert.ok(!page.includes('<b>모카'));
 });
 
-test('공유 그림은 PNG다', () => {
-  assert.equal(ogImage().subarray(1, 4).toString(), 'PNG');
+test('홈 화면 아이콘은 PNG다', () => {
+  assert.equal(iconImage(192).subarray(1, 4).toString(), 'PNG');
   assert.equal(iconImage(192).readUInt32BE(16), 192);
 });
 
 test('배포할 때 코드와 스타일 주소에 버전을 붙인다', () => {
   assert.equal(stamp('<script type="module" src="app.js"></script><link href="../../style.css">', 'ab12'),
     '<script type="module" src="app.js?v=ab12"></script><link href="../../style.css?v=ab12">');
-  assert.equal(stamp("import { a } from './cart.js';", 'ab12'), "import { a } from './cart.js?v=ab12';");
+  assert.equal(stamp("import { a } from './court.js';", 'ab12'), "import { a } from './court.js?v=ab12';");
   assert.equal(stamp('<a href="https://x.example/a.js">', 'ab12'), '<a href="https://x.example/a.js">');
 });
 
-test('상황 장바구니는 주소, 설명, 공유 그림이 따로 있다', () => {
-  const q = (text) => ({ slug: 'q1', text, models: 6, picks: [{ id: 'a', name: '모카', count: 4 }], sites: [] });
-  const files = buildPages({
-    ...data,
-    categories: [{ key: 'products-home-appliances-small', name: '주방', models: 6, brands: data.categories[0].brands, questions: [q('1인 가구용'), q('IH 압력밥솥')] }],
-  }, 'https://x.example/');
-  const page = files.get('s/home/index.html');
-  assert.match(page, /<title>자취 시작 장바구니: 살 것 3가지/);
-  assert.match(page, /og:image" content="https:\/\/x\.example\/og\/home\.png"/);
-  assert.match(page, /href="\.\.\/\.\.\/#s=home"/);
+test('후보가 둘인 질문 페이지는 법정으로 이어지고, 설명에 배심원 표가 나온다', () => {
+  const picks = [{ id: 'a', name: '모카', count: 4 }, { id: 'b', name: '하루', count: 3 }];
+  const files = buildPages({ ...data, categories: [{ ...data.categories[0], questions: [{ slug: 'q2', text: '원두 추천', models: 6, picks, sites: [] }] }] }, 'https://x.example/');
+  const page = files.get('q/q2/index.html');
+  assert.match(page, /AI 추천 모카 4표 대 하루 3표/);
+  assert.match(page, /href="\.\.\/\.\.\/#vs=products-coffee&#38;a=a&#38;b=b&#38;q=q\w+">이 사건 재판 열기/);
+  assert.match(page, /og:image" content="https:\/\/x\.example\/og\/main\.png"/);
+  assert.match(page, /href="\.\.\/\.\.\/vs\//);
+  const versus = [...files.keys()].find((k) => k.startsWith('vs/'));
+  assert.match(files.get(versus), /질문 1개 합계/);
+  assert.match(files.get(versus), /#vs=products-coffee&#38;a=a&#38;b=b">/);
 });

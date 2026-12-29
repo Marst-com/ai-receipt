@@ -7,37 +7,38 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>자취·새 학기·첫 캠핑, 상황별 장바구니 — AI 추천 영수증</title>
-  <meta name="description" content="상황만 고르면 살 것 목록이 나와요. AI 6개에게 실제로 물은 질문에서 가장 많이 꼽힌 것을 담고, 가격을 찾아보고, 산 것을 체크해요.">
-  <meta property="og:title" content="상황만 고르면 살 것 목록이 나와요">
-  <meta property="og:description" content="자취 시작, 새 학기, 부모님 선물, 첫 캠핑. AI 6개가 꼽은 것으로 장바구니를 만들어요.">
+  <title>살까 말까 재판: AI 6개가 배심원, 판사는 당신</title>
+  <meta name="description" content="두 물건 사이에서 못 고를 때 여는 재판. 내 쓰임새를 고르면 AI 6개의 추천 표를 다시 세고, 값 차이를 따져 판결하면 가격 확인 링크가 나와요.">
+  <meta property="og:title" content="살까 말까 재판: AI 6개가 배심원, 판사는 당신">
+  <meta property="og:description" content="두 후보를 법정에 세우고, 판결문을 친구에게 보내 의견을 물어보세요.">
   <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og/main.png">
+  <meta name="theme-color" content="#171310">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1c1b19">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top"><div class="wrap"><h1><a href="./">AI 추천 <span>영수증</span></a></h1></div></header>
+  <header class="top"><a href="./">살까 말까 <b>재판</b></a></header>
 
   <main class="wrap">
     <section id="intro">
-      <h2 class="hero">상황만 고르면<br><em>살 것 목록</em>이 나와요</h2>
-      <p class="lead">첫 자취, 새 학기를 앞두고 뭐부터 살지 막막할 때. AI 6개에게 물어 담고, 다 살 때까지 챙겨 드려요.</p>
+      <h1>배심원은 AI 6개,<br><em>판사는 당신.</em></h1>
+      <p class="lead">두 물건 사이에서 결제를 못 하고 있나요? 이름 두 개를 적으면 내 쓰임새별 AI 추천 표와 값 차이가 나오고, 당신이 선고합니다.</p>
+      <p class="finding" id="finding"><!--stats--></p>
     </section>
 
     <p id="demo-banner" class="banner" hidden></p>
-    <p id="status" class="banner" role="status">장바구니 재료를 불러오는 중이에요…</p>
+    <p id="status" class="banner" role="status">사건 기록을 가져오는 중이에요…</p>
     <p id="stale" class="banner" hidden></p>
     <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
 
-    <div id="app"></div>
-    <section id="list" class="week"><!--carts--></section>
+    <div id="app"><!--flips--></div>
+    <section id="list" class="all-cases"><!--cases--></section>
 
     <!--categories-->
     <footer>
-      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 장바구니 구성과 합계는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.</p>
+      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 표는 그 후보를 추천한 AI 수이고, 사건 구성과 집계는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.</p>
     </footer>
   </main>
   <script type="module" src="app.js"></script>
