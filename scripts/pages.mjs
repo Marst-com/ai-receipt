@@ -3,7 +3,10 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
-import { genrankUrl, rankChange, priceLinks, SOURCE_LABELS } from '../site/analyze.js';
+import {
+  genrankUrl, rankChange, priceLinks, SOURCE_LABELS, WARNING,
+  buildMatcher, findBrands, pickCategory, annotate, exampleText,
+} from '../site/analyze.js';
 import { findings } from '../site/quiz.js';
 
 const root = new URL('../site/', import.meta.url);
@@ -114,6 +117,35 @@ export function findingsHtml(data) {
 <p class="hint">${week}출처: GenRank.com · 세는 것은 이 앱의 계산이에요.</p>`;
 }
 
+// 첫 화면에서 붙여넣기 전에 결과가 어떤 모습인지 보여 준다. 답변은 예시로 지은 글이고,
+// 표시와 숫자는 화면과 같은 규칙으로 이번 주 데이터에서 계산한다.
+export function sampleHtml(data) {
+  if (data.demo) return '';
+  const text = exampleText(data);
+  const matches = findBrands(text, buildMatcher(data.brands));
+  const { key } = pickCategory(matches, data.categories);
+  const category = data.categories.find((c) => c.key === key);
+  if (!category) return '';
+  const found = new Set(matches.flatMap((m) => m.ids));
+  const selected = category.brands.map((b) => String(b.id)).filter((id) => found.has(id));
+  const { parts, missing, missingSlug, red } = annotate(data, key, text, matches, selected);
+  const note = (content, slug, className) => (slug
+    ? `<a class="${className}" href="${esc(genrankUrl('e', slug))}" rel="noopener">${esc(content)}</a>`
+    : `<span class="${className}">${esc(content)}</span>`);
+  const paper = parts.map((p) => {
+    if (!p.brand) return esc(p.text);
+    const word = `<mark${p.red ? ' class="weak"' : ''}>${esc(p.text)}</mark>`;
+    return p.note ? word + note(p.note, p.slug, p.red ? 'note red' : 'note') : word;
+  }).join('');
+  const insert = missing ? `<p class="insert">${note(missing, missingSlug, '')}</p>` : '';
+  const week = data.weekStart ? `${esc(data.weekStart)} 주 측정 · ` : '';
+  return `<h2>이렇게 표시해 드려요</h2>
+<p class="hint">아래 답은 설명하려고 지은 예시 글이고, 빨간 표시와 숫자는 실제 이번 주 데이터예요.</p>
+<div class="paper">${paper}${insert}</div>
+<p class="hint">사기 전에 다시 볼 곳 ${red}개 · ${week}출처: GenRank.com · ${ext(genrankUrl('c', category.key), `${category.name} 순위 원본`)}</p>
+<p class="hint">${esc(WARNING)}</p>`;
+}
+
 // GitHub Pages는 파일을 10분간 캐시한다. 배포 직후 옛 화면과 새 코드가 섞이면 멈추므로,
 // 코드와 스타일 주소에 배포 버전을 붙인다.
 export const stamp = (text, version) => text.replace(/((?:src|href)="(?:\.\.\/)*|from '\.\/)([\w-]+\.(?:js|css))(?=["'])/g, `$1$2?v=${version}`);
@@ -198,7 +230,8 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     const summary = `분야별 페이지 ${data.categories.length}개${data.weekStart ? ` · ${data.weekStart} 주 측정` : ''} · 출처: GenRank.com`;
     const found = findingsHtml(data);
     const shown = found ? html.replace('id="findings" class="findings" hidden><!--findings-->', () => `id="findings" class="findings">${found}`) : html;
-    await writeFile(index, shown.replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
+    const sample = sampleHtml(data);
+    await writeFile(index, shown.replace('<!--sample-->', () => sample).replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
   }
   const version = process.env.GITHUB_SHA?.slice(0, 8);
   if (repo && version) {

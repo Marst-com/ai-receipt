@@ -331,6 +331,18 @@ export function matchQuestion(questions = [], query = '') {
   return best;
 }
 
+// '예시로 해보기'와 첫 HTML의 결과 예시가 함께 쓰는 답변. 지금 데이터의 이름으로 만든다.
+export function exampleText(data) {
+  // 과반 추천이 가장 많은 분야에서 1위를 뺀 두 곳을 골라, 빠진 후보가 보이게 한다.
+  const majority = (c) => c.brands.filter((b) => b.agree > c.models / 2).length;
+  const category = data.categories.reduce((best, c) => (majority(c) > majority(best) ? c : best));
+  // 일부 AI만 추천한 곳을 하나 섞어 빨간 표시가 어떻게 보이는지 드러낸다.
+  const others = category.brands.filter((b) => b.rank > 1);
+  const weakest = [...others].sort((a, b) => (a.agree ?? 0) - (b.agree ?? 0))[0];
+  const [first, second] = [others.find((b) => b !== weakest), weakest].map((b) => data.brands[b.id].name);
+  return `${category.name} 추천해 드릴게요.\n\n1. ${first}: 처음 써보기에 무난해요.\n2. ${second}도 많이들 고르는 선택이에요.`;
+}
+
 // 답변 원문을 조각내고, 브랜드가 처음 나온 자리에 빨간펜 메모를 단다. 데이터에 있는 값만 적는다.
 export function annotate(data, categoryKey, text, matches, selectedIds) {
   const category = data.categories.find((c) => c.key === categoryKey);

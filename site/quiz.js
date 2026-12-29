@@ -128,6 +128,8 @@ export function renderQuiz(box, data) {
   const week = data.demo ? '' : data.weekStart ?? '';
   const source = () => (data.demo ? '' : `${week ? `${week} 주 측정 · ` : ''}출처: GenRank.com`);
   const home = () => location.origin + location.pathname;
+  // ?quiz가 있어야 받은 사람에게 퀴즈 화면이 먼저 열린다.
+  const quizHome = () => `${home()}?quiz=${encodeURIComponent(rounds[0].slug)}`;
 
   // 휴대폰에서는 보내기 창을, 그 밖에서는 복사를 쓴다.
   async function send(text, status) {
@@ -234,9 +236,9 @@ export function renderQuiz(box, data) {
     box.replaceChildren(
       paper,
       el('p', '문제는 매주 월요일에 새 측정으로 바뀌어요.', 'hint'),
-      button('친구에게 결과 보내기', 'ask', () => send(shareText(rounds[0].models, results, home()), note)),
+      button('친구에게 결과 보내기', 'ask', () => send(shareText(rounds[0].models, results, quizHome()), note)),
       button('영수증 이미지로 저장', 'plain', () => drawResult(results, week).toBlob((blob) => download(blob, 'ai-quiz-receipt.png'))),
-      button('월요일 알림을 캘린더에 넣기', 'plain', () => download(new Blob([weeklyReminder(home())], { type: 'text/calendar' }), 'ai-quiz-monday.ics')),
+      button('월요일 알림을 캘린더에 넣기', 'plain', () => download(new Blob([weeklyReminder(quizHome())], { type: 'text/calendar' }), 'ai-quiz-monday.ics')),
       button('처음부터 다시', 'plain', () => { index = 0; results = []; ask(); }),
       note,
     );

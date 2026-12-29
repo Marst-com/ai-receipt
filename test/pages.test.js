@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPages, ogImage, stamp } from '../scripts/pages.mjs';
+import { buildPages, ogImage, stamp, sampleHtml } from '../scripts/pages.mjs';
 
 const data = {
   weekStart: '2026-12-27',
@@ -21,6 +21,21 @@ test('분야·브랜드·질문 페이지에 내용, 출처, GenRank 링크가 �
   assert.match(page, /genrank\.com\/ko-kr\/c\/products-coffee/);
   assert.match(page, /2026-12-27 주 측정/);
   assert.ok(!page.includes('<b>모카'));
+});
+
+test('첫 화면의 결과 예시는 빠진 1등을 근거 링크, 측정 주와 함께 보여 준다', () => {
+  const brand = (id, rank, agree) => ({ id, rank, previousRank: rank, agree });
+  const html = sampleHtml({
+    weekStart: '2026-12-27',
+    rules: { rankMove: 3 },
+    brands: { x: { name: '가나', slug: 'gana' }, y: { name: '다라', slug: 'dara' }, z: { name: '마바', slug: 'maba' } },
+    categories: [{ key: 'products-coffee', name: '커피', models: 6, brands: [brand('x', 1, 6), brand('y', 2, 5), brand('z', 3, 1)] }],
+  });
+  assert.match(html, /빠졌어요! 1등은 가나/);
+  assert.match(html, /genrank\.com\/ko-kr\/e\/gana/);
+  assert.match(html, /2026-12-27 주 측정/);
+  assert.match(html, /지은 예시 글/);
+  assert.equal(sampleHtml({ demo: true }), '');
 });
 
 test('공유 그림은 PNG다', () => {

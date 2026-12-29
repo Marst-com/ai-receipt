@@ -1,4 +1,4 @@
-import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate, genrankUrl } from './analyze.js';
+import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate, genrankUrl, exampleText } from './analyze.js';
 import { createBrowse, linkList } from './browse.js';
 import { renderReceipt, drawReceipt } from './receipt.js';
 import { renderQuiz, renderFindings } from './quiz.js';
@@ -13,12 +13,15 @@ const added = new Set();
 const removed = new Set();
 let receipt = null;
 let browse;
-// 맞히기가 첫 화면이다. 분야 페이지에서 넘어온 주소(?c=분야)는 찾기 화면으로 연다.
-let mode = new URLSearchParams(location.search).has('c') ? 'browse' : 'play';
+// 결제 직전에 여는 답변 검사가 첫 화면이다. 분야 페이지에서 넘어온 주소(?c=분야)는 찾기,
+// 친구가 보낸 문제(?quiz=질문)는 퀴즈 화면으로 연다.
+const params = new URLSearchParams(location.search);
+let mode = params.has('c') ? 'browse' : params.has('quiz') ? 'play' : 'check';
 
 async function loadData() {
   for (const url of ['data/data.json', 'data/demo.json']) {
-    const res = await fetch(url, { cache: 'no-cache' });
+    // 끝없이 기다리지 않고, 15초가 지나면 오류를 알리고 다시 불러오기를 보여 준다.
+    const res = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
     if (res.ok) return res.json();
     if (res.status !== 404) break;
   }
@@ -87,6 +90,7 @@ function analyze() {
   const matches = findBrands(text, matcher);
   const blank = !text.trim();
 
+  $('sample').hidden = !blank;
   $('unsupported').hidden = blank || matches.length > 0;
   $('found').hidden = blank || matches.length === 0;
   $('result').hidden = true;
@@ -143,6 +147,7 @@ function show(next) {
   receipt = next;
   $('result').hidden = !next;
   if (!next) return;
+  $('sample').hidden = true;
   renderReceipt($('receipt'), next);
   $('copied').textContent = '';
   $('proof').replaceChildren();
@@ -182,7 +187,7 @@ function setMode(next) {
   show(null);
 }
 // 탭을 누르면 그 화면의 맨 위부터 보여 준다.
-for (const [id, name] of [['tab-play', 'play'], ['tab-check', 'check'], ['tab-browse', 'browse'], ['home', 'play']]) {
+for (const [id, name] of [['tab-play', 'play'], ['tab-check', 'check'], ['tab-browse', 'browse'], ['home', 'check']]) {
   $(id).addEventListener('click', () => {
     setMode(name);
     scrollTo(0, 0);
@@ -207,17 +212,6 @@ function present() {
 const receiptImage = () =>
   new Promise((resolve) => drawReceipt(receipt).toBlob(resolve, 'image/png'));
 
-function exampleText() {
-  // 과반 추천이 가장 많은 분야에서 1위를 뺀 두 곳을 골라, 빠진 후보가 보이게 한다.
-  const majority = (c) => c.brands.filter((b) => b.agree > c.models / 2).length;
-  const category = data.categories.reduce((best, c) => (majority(c) > majority(best) ? c : best));
-  // 일부 AI만 추천한 곳을 하나 섞어 빨간펜이 어떻게 보이는지 드러낸다.
-  const others = category.brands.filter((b) => b.rank > 1);
-  const weakest = [...others].sort((a, b) => (a.agree ?? 0) - (b.agree ?? 0))[0];
-  const [first, second] = [others.find((b) => b !== weakest), weakest].map((b) => data.brands[b.id].name);
-  return `${category.name} 추천해 드릴게요.\n\n1. ${first}: 처음 써보기에 무난해요.\n2. ${second}도 많이들 고르는 선택이에요.`;
-}
-
 answer.addEventListener('input', (e) => {
   if (e.inputType === 'insertFromPaste') return present();
   reset();
@@ -235,7 +229,7 @@ $('paste').addEventListener('click', async () => {
   }
 });
 $('example').addEventListener('click', () => {
-  answer.value = exampleText();
+  answer.value = exampleText(data);
   present();
 });
 $('clear').addEventListener('click', () => {
@@ -279,11 +273,17 @@ $('ask').addEventListener('click', async () => {
 });
 
 $('example').disabled = true;
+const slow = setTimeout(() => {
+  $('status').textContent = '데이터를 받는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요.';
+}, 4000);
 $('retry').addEventListener('click', () => location.reload());
 try {
   data = await loadData();
+  clearTimeout(slow);
   matcher = buildMatcher(data.brands);
   $('status').hidden = true;
+  // 예시 문구는 예시 데이터를 쓸 때만 넣는다. 첫 HTML에 있으면 실제 화면도 예시로 읽힌다.
+  $('demo-banner').textContent = data.demo ? '지금은 가상의 브랜드로 만든 예시 데이터예요. 실제 판단에 쓰지 마세요.' : '';
   $('demo-banner').hidden = !data.demo;
   // 주간 수집이 실패하면 지난 측정이 남는다. 그 사실을 화면에서 알린다.
   if (!data.demo && Date.now() - Date.parse(data.collectedAt) > 9 * 86400000) {
@@ -305,6 +305,7 @@ try {
   });
   setMode(mode);
 } catch {
+  clearTimeout(slow);
   $('status').textContent = '데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
   $('retry').hidden = false;
   $('status').hidden = false;
