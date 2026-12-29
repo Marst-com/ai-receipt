@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assemble, collect, createClient, ruleFor, tellsLength } from '../scripts/collect.mjs';
+import { assemble, collect, createClient, latestWeek, merge, ruleFor, staleKeys, tellsLength } from '../scripts/collect.mjs';
 import { allowed, createShows, readTitle, seasonsOf } from '../scripts/shows.mjs';
 
 const json = (status, body, headers = {}) =>
@@ -118,4 +118,20 @@ test('한 분야가 실패해도 나머지로 자료를 만들고, 답 원문은
   assert.equal(data.weekStart, '2026-12-27');
   assert.equal(data.categories[0].questions[0].told, 1);
   assert.ok(!JSON.stringify(data).includes('비밀'));
+});
+
+test('한국 시각의 가장 최근 일요일을 찾는다', () => {
+  assert.equal(latestWeek(new Date('2026-12-29T09:00:00Z')), '2026-12-27');
+  assert.equal(latestWeek(new Date('2027-01-02T16:00:00Z')), '2027-01-03');
+});
+
+test('못 받은 분야는 지난 자료를 지키고, 다음에 그 분야만 다시 받는다', () => {
+  const category = (key, week, id) => ({ key, week, questions: [{ slug: key, picks: [{ id, count: 1 }] }] });
+  const config = { categories: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] };
+  const previous = { weekStart: '2026-12-20', categories: [category('a', '2026-12-20', 1), category('b', '2026-12-20', 2)], shows: { 1: { name: '옛' }, 2: { name: '지킴' } } };
+  const data = merge(previous, { categories: [category('a', '2026-12-27', 1)], shows: { 1: { name: '새' } } }, config);
+  assert.deepEqual(data.categories.map((c) => [c.key, c.week]), [['a', '2026-12-27'], ['b', '2026-12-20']]);
+  assert.deepEqual([data.shows[1].name, data.shows[2].name, data.weekStart], ['새', '지킴', '2026-12-20']);
+  assert.deepEqual(staleKeys(data, config, '2026-12-27'), ['b', 'c']);
+  assert.deepEqual(staleKeys(null, config, '2026-12-27'), ['a', 'b', 'c']);
 });

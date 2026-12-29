@@ -60,7 +60,7 @@ export async function readQuestions(client, key) {
       week: result.week_start ?? null,
     }];
   });
-  return { name: list.category?.name_ko ?? key, questions };
+  return { name: list.category?.name_ko ?? key, week: questions.map((q) => q.week).filter(Boolean).sort().at(-1) ?? null, questions };
 }
 
 // 질문에 "미드", "일드"가 적혀 있으면 분야보다 그 말이 정한 언어를 따른다.
@@ -75,8 +75,8 @@ const hangul = (text) => /[가-힣]/.test(text ?? '');
 export function assemble(categories, matches) {
   const shows = {};
   const unknown = new Set();
-  const out = categories.map(({ key, name, questions }) => ({
-    key, name,
+  const out = categories.map(({ key, name, week, questions }) => ({
+    key, name, week,
     questions: questions.map(({ slug, text, models, told, answers, scope = key }) => {
       const picks = new Map();
       for (const answer of answers) {
@@ -107,6 +107,26 @@ export function assemble(categories, matches) {
   return { categories: out, shows, unknown: unknown.size };
 }
 
+// 가장 최근 일요일(한국 시각). GenRank는 일요일마다 새로 잰다.
+export function latestWeek(now = new Date()) {
+  const day = new Date(now.getTime() + 9 * 3600e3);
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay());
+  return day.toISOString().slice(0, 10);
+}
+
+// 아직 못 받았거나 지난주에 머문 분야.
+export const staleKeys = (previous, config, week) => config.categories.map((c) => c.key)
+  .filter((key) => !(previous?.categories?.find((c) => c.key === key)?.week >= week));
+
+// 이번에 받지 못한 분야는 지난 자료를 그대로 둔다. 측정 주는 가장 오래된 분야에 맞춰 적는다.
+export function merge(previous, fresh, config) {
+  const categories = config.categories.flatMap(({ key }) => fresh.categories.find((c) => c.key === key) ?? previous?.categories?.find((c) => c.key === key) ?? []);
+  const shows = {};
+  for (const id of categories.flatMap((c) => c.questions.flatMap((q) => q.picks.map((p) => p.id)))) shows[id] = fresh.shows[id] ?? previous.shows[id];
+  const weeks = categories.map((c) => c.week ?? previous?.weekStart).filter(Boolean).sort();
+  return { ...fresh, weekStart: weeks[0] ?? null, categories, shows };
+}
+
 export async function collect(client, shows, config, log = console.log) {
   const raw = [];
   let failure = null;
@@ -115,7 +135,7 @@ export async function collect(client, shows, config, log = console.log) {
       raw.push({ key: rule.key, rule, ...(await readQuestions(client, rule.key)) });
     } catch (error) {
       failure = error; // 한 분야가 실패해도 나머지는 배포한다.
-      log(`${rule.key} 수집 실패: ${error.message}`);
+      log(`::warning::${rule.key} 수집 실패: ${error.message}`);
       if (/QUOTA_EXCEEDED|401|403/.test(error.message)) break;
     }
   }
@@ -157,11 +177,19 @@ async function main() {
   }
   const config = JSON.parse(await readFile(new URL('config.json', root), 'utf8'));
   const client = createClient(key);
-  const data = await collect(client, createShows(), config);
+  const file = new URL('site/data/data.json', root);
+  const previous = await readFile(file, 'utf8').then(JSON.parse).catch(() => null);
+  const need = process.env.COLLECT_ALL === 'true' ? config.categories.map((c) => c.key) : staleKeys(previous, config, latestWeek());
+  if (!need.length) {
+    console.log('모든 분야가 이번 주 자료라 새로 받지 않습니다.');
+    return;
+  }
+  const fresh = await collect(client, createShows(), { ...config, categories: config.categories.filter((c) => need.includes(c.key)) });
+  const data = merge(previous, fresh, config);
   const count = Object.keys(data.shows).length;
   if (count < MIN_SHOWS) throw new Error(`길이를 찾은 작품이 ${count}편뿐이라 저장하지 않았습니다.`);
   await mkdir(new URL('site/data/', root), { recursive: true });
-  await writeFile(new URL('site/data/data.json', root), JSON.stringify(data));
+  await writeFile(file, JSON.stringify(data));
   console.log(`완료: 분야 ${data.categories.length}, 작품 ${count}편, 길이를 못 찾은 이름 ${data.unknown}개, GenRank 호출 ${client.calls}번, 오늘 남은 한도 ${client.quota ?? '모름'}`);
 }
 

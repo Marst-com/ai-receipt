@@ -66,7 +66,7 @@ node --test
 
 ## 수집과 배포
 
-매주 월요일 03:00(한국 시각)에 GitHub Actions(`.github/workflows/collect.yml`)가 새 측정을 받아 배포합니다. 이어진 작품이 20편보다 적으면 저장하지 않고 멈춰, 지난 화면이 그대로 남습니다. API 키는 GitHub Secrets에만 둡니다. 답 원문은 길이를 말했는지 세는 데만 쓰고 저장하지 않으며, 가공한 `data.json`은 커밋하지 않고 Actions 캐시에 둡니다.
+GenRank.com은 일요일마다 새로 잽니다. 매일 03:00(한국 시각)에 GitHub Actions(`.github/workflows/collect.yml`)가 이번 주 자료가 없는 분야만 받아 배포하고, 다 있으면 받지 않습니다. 못 받은 분야는 지난 자료를 지키고 다음 날 다시 받습니다. 이어진 작품이 20편보다 적으면 저장하지 않고 멈춰, 지난 화면이 그대로 남습니다. API 키는 GitHub Secrets에만 둡니다. 답 원문은 길이를 말했는지 세는 데만 쓰고 저장하지 않으며, 가공한 `data.json`은 커밋하지 않고 Actions 캐시에 둡니다.
 
 배포할 때 `scripts/pages.mjs`가 작품(`/e/`), 질문(`/q/`), 분야(`/c/`)마다 주소가 따로 있는 페이지와 `sitemap.xml`, `robots.txt`를 만듭니다.
 
