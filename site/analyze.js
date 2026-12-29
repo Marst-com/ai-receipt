@@ -22,12 +22,14 @@ const BLOCKED = new Set([
   'kt', 'skt', 'sk', 'lg u+', 'lgu+', 'u+', '올레', '케이티', '유플러스', // 통신망 설명에 쓰인다
   '서비스', '강아지용', '제로 s', '와우', '맥스', 'max', '나우', '산타', '분포', '케이크', '케익', 'cake',
   '크림', 'mem', 'reflect', 'garmin', '가민', '애플워치',
+  '브랜드', // "SODA (브랜드)" 같은 별칭
   '듀얼', '트리플', '스마트 반지', '하우스 블렌드', '윤기코팅 프리즘오일', '오리지널 슈퍼 매트 왁스',
 ]);
 
 // 혼자 쓰이면 브랜드가 아닌 이름은 빼고, 뜻이 분명한 표현으로 바꿔 넣는다.
 for (const word of ['내셔널지오그래픽', '내셔널 지오그래픽']) BLOCKED.add(word);
 const EXTRA = {
+  '앤커 사운드코어 리버티5': ['앤커 사운드코어 Liberty 5', '사운드코어 Liberty 5'],
   '산타': ['산타토익', '산타 토익'],
   'AirPods Max 2': ['에어팟 맥스', 'AirPods Max'],
   'National Geographic luggage brand': ['내셔널지오그래픽 캐리어', '내셔널 지오그래픽 캐리어'],
@@ -359,6 +361,7 @@ export function annotate(data, categoryKey, text, matches, selectedIds) {
       if (change.status === 'moved') notes.push(`순위 ${entry.previousRank}위→${entry.rank}위`);
       part.note = notes.join(' · ');
       part.red = !majority || change.status === 'moved';
+      part.slug = data.brands[id].slug;
       if (part.red) red += 1;
     }
     parts.push(part);
@@ -366,12 +369,14 @@ export function annotate(data, categoryKey, text, matches, selectedIds) {
   parts.push({ text: tidy(clean.slice(last)).trimEnd() });
   const top = category?.brands.find((b) => b.rank === 1);
   let missing = '';
+  let missingSlug;
   if (top && noted.size && !selected.has(String(top.id))) {
     const count = top.agree == null || !category.models ? '' : ` (AI ${category.models}개 중 ${top.agree}개가 자주 추천)`;
     missing = `빠진 1위: ${data.brands[top.id].name}${count}`;
+    missingSlug = data.brands[top.id].slug;
     red += 1;
   }
-  return { parts, missing, red };
+  return { parts, missing, missingSlug, red };
 }
 
 // 보여주는 데이터가 나온 GenRank.com 페이지. type: c(분야), e(브랜드), q(질문)

@@ -166,3 +166,8 @@ test('빨간펜: 처음 나온 자리에만 메모하고 빠진 1위를 적는�
   assert.equal(result.red, 2);
   assert.equal(result.parts.map((p) => p.text).join(''), '가나 추천. 가나 좋아요');
 });
+
+test('"브랜드"라는 낱말은 브랜드로 보지 않는다', () => {
+  const matcher = buildMatcher({ s: { name: 'SODA', aliases: ['브랜드'] } });
+  assert.equal(findBrands('인기 브랜드를 추천해요', matcher).length, 0);
+});

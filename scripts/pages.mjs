@@ -170,10 +170,13 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     const index = new URL('index.html', root);
     const list = data.categories.filter((c) => safe(c.key)).map((c) => {
       const first = c.brands.find((b) => b.rank === 1);
-      return `<li><a href="c/${esc(c.key)}/">${esc(c.name)} AI 추천</a>${first ? ` — 1위 ${esc(data.brands[first.id].name)}` : ''}</li>`;
+      const slug = first && data.brands[first.id].slug;
+      const top = first ? esc(`1위 ${data.brands[first.id].name}`) : '';
+      return `<li><a href="c/${esc(c.key)}/">${esc(c.name)} AI 추천</a>${first ? ` — ${slug ? ext(genrankUrl('e', slug), `1위 ${data.brands[first.id].name}`) : top}` : ''}</li>`;
     }).join('');
     const html = await readFile(index, 'utf8');
-    await writeFile(index, html.replace('<!--categories-->', `<nav class="all" aria-label="분야별 페이지"><ul>${list}</ul></nav>`));
+    const summary = `분야별 페이지 ${data.categories.length}개${data.weekStart ? ` · ${data.weekStart} 주 측정` : ''} · 출처: GenRank.com`;
+    await writeFile(index, html.replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
   }
   console.log(`페이지 ${files.size}개를 만들었습니다.`);
 }

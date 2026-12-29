@@ -292,3 +292,12 @@ main.wrap { overflow-x: clip; }
   .tiles li { break-inside: avoid; border-top: 0 !important; border-bottom: 1px dashed #d8d2c4; }
   .buy .links { grid-template-columns: 1fr 1fr; }
 }
+
+/* GenRank 원본 링크: 본문 글자처럼 보이되 밑줄로 누를 수 있음을 알린다 */
+a.note { text-decoration: none; }
+.insert a, .card h3 a, .compare th a, .questions strong a, .tiles small a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.tiles li { display: flex; align-items: center; gap: 8px; }
+.tiles li button { flex: 1; min-width: 0; }
+.tiles li small { flex: none; max-width: 46%; font-size: 13px; color: #5f5b53; text-align: right; }
+#cats-title small { display: block; font-size: 13px; font-weight: 400; color: #5f5b53; }
+.all { margin-top: 24px; font-size: 13px; color: #5f5b53; }

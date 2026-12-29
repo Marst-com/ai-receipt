@@ -45,6 +45,24 @@ const source = (type, id) => {
 };
 
 export function createBrowse(data, matcher, onReceipt) {
+  // 이름을 누르면 GenRank.com의 그 브랜드 페이지가 열린다. 주소가 없으면 글자만 둔다.
+  const named = (tag, id, text, className) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    const slug = data.brands[id]?.slug;
+    if (!slug || data.demo) {
+      node.textContent = text;
+      return node;
+    }
+    const a = document.createElement('a');
+    a.textContent = text;
+    a.href = genrankUrl('e', slug);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.title = 'GenRank.com에서 보기';
+    node.append(a);
+    return node;
+  };
   const $ = (id) => document.getElementById(id);
   let key = null;
   let picked = new Set();
@@ -78,7 +96,7 @@ export function createBrowse(data, matcher, onReceipt) {
       table.append(tr);
     };
     row('상품', (e, brand) => {
-      const th = el('th', brand.name);
+      const th = named('th', e.id, brand.name);
       th.scope = 'col';
       return th;
     });
@@ -158,7 +176,7 @@ export function createBrowse(data, matcher, onReceipt) {
 
     const change = rankChange(entry, data.rules.rankMove);
     const info = el('div', null, 'info');
-    info.append(el('h3', `${entry.rank}위 ${name}`));
+    info.append(named('h3', id, `${entry.rank}위 ${name}`));
     if (data.brands[id].description) info.append(el('p', data.brands[id].description, 'summary-line'));
     info.append(meter(category, entry), el('p', change.text, 'meter-text'), detail(entry));
 
@@ -214,7 +232,7 @@ export function createBrowse(data, matcher, onReceipt) {
     picks.append(...current.picks.map((pick) => {
       const li = el('li');
       const links = lowestLink(category.key, pick.name);
-      li.append(el('strong', pick.name), el('span', `AI ${current.models}개 중 ${pick.count}개가 답에 넣음`));
+      li.append(named('strong', pick.id, pick.name), el('span', `AI ${current.models}개 중 ${pick.count}개가 답에 넣음`));
       if (links) li.append(linkList([links]));
       return li;
     }));
@@ -295,6 +313,7 @@ export function createBrowse(data, matcher, onReceipt) {
     const list = search();
     $('no-category').hidden = list.length > 0;
     $('cats-title').hidden = Boolean(key) || !list.length;
+    $('cats-title').replaceChildren('분야별 AI 추천 1위', el('small', data.demo ? '' : `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com`));
     $('cats').className = key ? 'strip' : 'tiles';
     $('cats').replaceChildren(...list.map((c) => {
       const button = el('button');
@@ -302,13 +321,13 @@ export function createBrowse(data, matcher, onReceipt) {
       button.setAttribute('aria-pressed', c.key === key);
       const first = c.brands.find((b) => b.rank === 1);
       button.append(picture(c.key, 28), el('strong', c.name));
-      if (!key && first) button.append(el('small', `1위 ${data.brands[first.id].name}`));
       button.addEventListener('click', () => {
         choose(c.key === key ? null : c.key);
         scrollTo(0, 0);
       });
       const li = el('li');
       li.append(button);
+      if (!key && first) li.append(named('small', first.id, `1위 ${data.brands[first.id].name}`));
       return li;
     }));
     if (key) {

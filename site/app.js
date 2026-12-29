@@ -1,4 +1,4 @@
-import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate } from './analyze.js';
+import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annotate, genrankUrl } from './analyze.js';
 import { createBrowse, linkList } from './browse.js';
 import { renderReceipt, drawReceipt } from './receipt.js';
 
@@ -39,23 +39,38 @@ function item(child, className) {
 }
 
 // 답변 원문 위에 빨간펜 메모를 그린다. 붙여넣은 글은 textContent로만 넣는다.
-function proofread({ parts, missing, red }) {
+function proofread({ parts, missing, missingSlug, red }) {
   const el = (tag, content, className) => {
     const node = document.createElement(tag);
     node.textContent = content;
     if (className) node.className = className;
     return node;
   };
+  // 메모를 누르면 그 값이 나온 GenRank.com 페이지가 열린다.
+  const note = (content, className, slug) => {
+    if (!slug || data.demo) return el('span', content, className);
+    const link = el('a', content, className);
+    link.href = genrankUrl('e', slug);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  };
   const paper = el('div', '', 'paper');
   paper.append(...parts.flatMap((p) => {
     if (!p.brand) return [p.text];
     const word = el('mark', p.text, p.red ? 'weak' : '');
-    return p.note ? [word, el('span', p.note, p.red ? 'note red' : 'note')] : [word];
+    return p.note ? [word, note(p.note, p.red ? 'note red' : 'note', p.slug)] : [word];
   }));
-  if (missing) paper.append(el('p', missing, 'insert'));
+  if (missing) {
+    const insert = el('p', '', 'insert');
+    insert.append(note(missing, '', missingSlug));
+    paper.append(insert);
+  }
+  const measured = data.demo ? '' : `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com · 메모를 누르면 원본이 열려요.`;
   $('proof').replaceChildren(
     el('h2', red ? `빨간펜 ${red}곳 — 결제 전에 여기를 다시 보세요` : '빨간펜을 칠 곳은 없었어요'),
     paper,
+    el('p', measured, 'hint'),
   );
 }
 
