@@ -168,6 +168,8 @@ export function renderQuiz(box, data) {
       el('h3', round.text),
       list,
     );
+    // 앞 문제의 답이 길어 아래로 내려와 있으면, 새 문제의 처음으로 올린다.
+    if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
   }
 
   function reveal(round, chosen) {

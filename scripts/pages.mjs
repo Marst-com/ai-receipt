@@ -1,6 +1,6 @@
 // data.json으로 분야·브랜드·질문마다 따로 열리는 정적 페이지를 만든다(검색엔진용).
 // 내용은 첫 HTML에 그대로 들어가고, 모든 값은 이스케이프한다.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { genrankUrl, rankChange, priceLinks, SOURCE_LABELS } from '../site/analyze.js';
@@ -114,6 +114,10 @@ export function findingsHtml(data) {
 <p class="hint">${week}출처: GenRank.com · 세는 것은 이 앱의 계산이에요.</p>`;
 }
 
+// GitHub Pages는 파일을 10분간 캐시한다. 배포 직후 옛 화면과 새 코드가 섞이면 멈추므로,
+// 코드와 스타일 주소에 배포 버전을 붙인다.
+export const stamp = (text, version) => text.replace(/((?:src|href)="(?:\.\.\/)*|from '\.\/)([\w-]+\.(?:js|css))(?=["'])/g, `$1$2?v=${version}`);
+
 // 공유 그림: 영수증 모양. 글꼴 없이 사각형만으로 그린다.
 export function ogImage() {
   const W = 1200;
@@ -195,6 +199,14 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     const found = findingsHtml(data);
     const shown = found ? html.replace('id="findings" class="findings" hidden><!--findings-->', () => `id="findings" class="findings">${found}`) : html;
     await writeFile(index, shown.replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
+  }
+  const version = process.env.GITHUB_SHA?.slice(0, 8);
+  if (repo && version) {
+    const names = (await readdir(root)).filter((n) => n.endsWith('.js') || n === 'index.html');
+    for (const name of [...names, ...[...files.keys()].map((p) => p.split('/').map(encodeURIComponent).join('/'))]) {
+      const file = new URL(name, root);
+      await writeFile(file, stamp(await readFile(file, 'utf8'), version));
+    }
   }
   console.log(`페이지 ${files.size}개를 만들었습니다.`);
 }

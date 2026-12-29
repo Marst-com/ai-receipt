@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPages, ogImage } from '../scripts/pages.mjs';
+import { buildPages, ogImage, stamp } from '../scripts/pages.mjs';
 
 const data = {
   weekStart: '2026-12-27',
@@ -25,4 +25,11 @@ test('분야·브랜드·질문 페이지에 내용, 출처, GenRank 링크가 �
 
 test('공유 그림은 PNG다', () => {
   assert.equal(ogImage().subarray(1, 4).toString(), 'PNG');
+});
+
+test('배포할 때 코드와 스타일 주소에 버전을 붙인다', () => {
+  assert.equal(stamp('<script type="module" src="app.js"></script><link href="../../style.css">', 'ab12'),
+    '<script type="module" src="app.js?v=ab12"></script><link href="../../style.css?v=ab12">');
+  assert.equal(stamp("import { a } from './quiz.js';", 'ab12'), "import { a } from './quiz.js?v=ab12';");
+  assert.equal(stamp('<a href="https://x.example/a.js">', 'ab12'), '<a href="https://x.example/a.js">');
 });

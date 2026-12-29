@@ -181,10 +181,13 @@ function setMode(next) {
   $('status').hidden = true;
   show(null);
 }
-$('tab-play').addEventListener('click', () => setMode('play'));
-$('tab-check').addEventListener('click', () => setMode('check'));
-$('tab-browse').addEventListener('click', () => setMode('browse'));
-$('home').addEventListener('click', () => setMode('play'));
+// 탭을 누르면 그 화면의 맨 위부터 보여 준다.
+for (const [id, name] of [['tab-play', 'play'], ['tab-check', 'check'], ['tab-browse', 'browse'], ['home', 'play']]) {
+  $(id).addEventListener('click', () => {
+    setMode(name);
+    scrollTo(0, 0);
+  });
+}
 
 const canShare = Boolean(navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
 
