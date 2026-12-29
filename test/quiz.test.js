@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findings, quizRounds, weeklyReminder } from '../site/quiz.js';
+import { findings, quizRounds, shareText, weeklyReminder } from '../site/quiz.js';
 
 const picks = (...counts) => counts.map((count, i) => ({ id: `p${i}`, name: `이름${i}`, count }));
 const data = {
@@ -34,4 +34,10 @@ test('알림 일정은 다음 월요일부터 매주 반복된다', () => {
   const file = weeklyReminder('https://x.example/', new Date(2026, 11, 29, 12));
   assert.match(file, /DTSTART:20270104T090000/);
   assert.match(file, /RRULE:FREQ=WEEKLY;BYDAY=MO/);
+});
+
+test('친구가 보낸 문제를 먼저 내고, 결과 글에는 답이 드러나지 않는다', () => {
+  assert.equal(quizRounds(data, 5, 'other')[0].slug, 'other');
+  assert.equal(quizRounds(data, 5, 'clear')[0].slug, 'clear');
+  assert.equal(shareText(6, [{ hit: true, top: '비밀' }, { hit: false }], 'https://x.example/'), 'AI 6곳은 뭘 골랐을까? ●○ 2문제 중 1개\nhttps://x.example/');
 });

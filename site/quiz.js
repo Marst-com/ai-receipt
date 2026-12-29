@@ -1,6 +1,7 @@
 // "AI 6곳은 뭘 골랐을까?" 맞히기와, 질문 데이터를 세어 찾은 발견.
 // 계산(findings, quizRounds, weeklyReminder)은 화면 없이 테스트한다.
-import { genrankUrl } from './analyze.js';
+import { genrankUrl, priceLinks } from './analyze.js';
+import { linkList } from './browse.js';
 
 // 같은 주에는 누구에게나 같은 문제가 같은 순서로 나오도록 글자로 순서를 정한다.
 function order(text) {
@@ -10,7 +11,7 @@ function order(text) {
 }
 
 const questionsOf = (data) => data.categories.flatMap((category) =>
-  (category.questions ?? []).filter((q) => q.picks.length && q.models > 1).map((q) => ({ ...q, category: category.name })));
+  (category.questions ?? []).filter((q) => q.picks.length && q.models > 1).map((q) => ({ ...q, category: category.name, key: category.key })));
 
 // split: 어떤 이름도 AI 절반을 넘기지 못한 질문. weak: 분야 1위인데 AI 절반 이하만 자주 추천하는 분야.
 export function findings(data) {
@@ -26,8 +27,9 @@ export function findings(data) {
 }
 
 // 1등이 하나로 정해지는 질문만 문제로 낸다. 분야마다 한 문제.
-export function quizRounds(data, count = 5) {
-  const key = (q) => order(`${data.weekStart ?? ''}|${q.slug}`);
+// first: 친구가 보낸 주소(?quiz=)의 문제. 맨 앞에 낸다.
+export function quizRounds(data, count = 5, first = null) {
+  const key = (q) => (q.slug === first ? -1 : order(`${data.weekStart ?? ''}|${q.slug}`));
   const used = new Set();
   return questionsOf(data)
     .filter((q) => q.picks.length >= 3 && q.picks[0].count > q.picks[1].count)
@@ -38,10 +40,47 @@ export function quizRounds(data, count = 5) {
       slug: q.slug,
       text: q.text,
       category: q.category,
+      key: q.key,
       models: q.models,
       top: q.picks[0].id,
       options: q.picks.slice(0, 4).sort((a, b) => order(q.slug + a.id) - order(q.slug + b.id)),
     }));
+}
+
+// 친구에게 보내는 글. 맞힌 문제는 ●, 아닌 문제는 ○라서 답은 드러나지 않는다.
+export function shareText(models, results, url) {
+  const score = results.filter((r) => r.hit).length;
+  return `AI ${models}곳은 뭘 골랐을까? ${results.map((r) => (r.hit ? '●' : '○')).join('')} ${results.length}문제 중 ${score}개\n${url}`;
+}
+
+// 결과를 영수증 그림으로 그린다.
+function drawResult(results, week) {
+  const canvas = document.createElement('canvas');
+  const W = 720;
+  canvas.width = W;
+  canvas.height = 260 + results.length * 130;
+  const ctx = canvas.getContext('2d');
+  const text = (content, x, y, size, { bold, color = '#1c1b19', align = 'left', max = W - 80 } = {}) => {
+    ctx.font = `${bold ? '800 ' : ''}${size}px system-ui, "Malgun Gothic", sans-serif`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(content, x, y, max);
+  };
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, canvas.height);
+  text('AI 맞히기 영수증', W / 2, 70, 40, { bold: true, align: 'center' });
+  text(`${results.length}문제 중 ${results.filter((r) => r.hit).length}개가 AI들과 같았어요`, W / 2, 118, 28, { align: 'center' });
+  results.forEach((r, i) => {
+    const y = 160 + i * 130;
+    ctx.fillStyle = '#8a867d';
+    for (let x = 40; x < W - 40; x += 16) ctx.fillRect(x, y, 8, 2);
+    text(r.category, 40, y + 38, 22, { color: '#5f5b53' });
+    text(r.hit ? '●' : '○', W - 40, y + 38, 28, { color: '#c8321e', align: 'right' });
+    text(`내 선택  ${r.mine}`, 40, y + 74, 26);
+    text(`AI 1위  ${r.top} (${r.models}곳 중 ${r.count}곳)`, 40, y + 108, 26, { bold: true });
+  });
+  text(`${week ? `${week} 주 측정 · ` : ''}출처: GenRank.com`, W / 2, canvas.height - 36, 22, { color: '#5f5b53', align: 'center' });
+  return canvas;
 }
 
 // 매주 월요일 아침에 반복되는 일정 파일. 서버에 아무것도 남기지 않는 알림이다.
@@ -81,19 +120,49 @@ function button(label, className, onClick) {
 }
 
 export function renderQuiz(box, data) {
-  const rounds = quizRounds(data);
+  const asked = new URLSearchParams(location.search).get('quiz');
+  const rounds = quizRounds(data, 5, asked);
   box.hidden = !rounds.length;
   let index = 0;
-  let score = 0;
-  const source = () => (data.demo ? '' : `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com`);
+  let results = [];
+  const week = data.demo ? '' : data.weekStart ?? '';
+  const source = () => (data.demo ? '' : `${week ? `${week} 주 측정 · ` : ''}출처: GenRank.com`);
+  const home = () => location.origin + location.pathname;
+
+  // 휴대폰에서는 보내기 창을, 그 밖에서는 복사를 쓴다.
+  async function send(text, status) {
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        status.textContent = '복사했어요. 붙여넣어 보내세요.';
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') status.textContent = text;
+    }
+  }
+
+  function status() {
+    const node = el('p', '', 'hint');
+    node.setAttribute('role', 'status');
+    return node;
+  }
+
+  // 지금까지의 결과를 동그라미로 보여 준다.
+  function progress(category) {
+    const head = el('p', '', 'step');
+    const dots = el('span', rounds.map((_, i) => (results[i] ? (results[i].hit ? '●' : '○') : '·')).join(' '), 'dots');
+    dots.setAttribute('aria-label', `${rounds.length}문제 중 ${results.length}문제를 풀었어요`);
+    head.append(el('span', `${index + 1} / ${rounds.length} · ${category}`), dots);
+    return head;
+  }
 
   function ask() {
     const round = rounds[index];
     const list = el('div', '', 'options');
-    const answer = (chosen) => reveal(round, chosen);
-    list.append(...round.options.map((p) => button(p.name, 'option', () => answer(p.id))));
+    list.append(...round.options.map((p) => button(p.name, 'option', () => reveal(round, p))));
     box.replaceChildren(
-      el('p', `${index + 1} / ${rounds.length} · ${round.category}`, 'step'),
+      progress(round.category),
       el('h3', round.text),
       el('p', `AI ${round.models}곳에 물었을 때 가장 많이 나온 이름은?`, 'hint'),
       list,
@@ -101,9 +170,9 @@ export function renderQuiz(box, data) {
   }
 
   function reveal(round, chosen) {
-    const hit = chosen === round.top;
-    if (hit) score++;
     const top = round.options.find((p) => p.id === round.top);
+    const hit = chosen.id === round.top;
+    results[index] = { hit, category: round.category, mine: chosen.name, top: top.name, count: top.count, models: round.models };
     const bars = el('ul', '', 'bars');
     bars.append(...[...round.options].sort((a, b) => b.count - a.count).map((p) => {
       const li = el('li', '', p.id === round.top ? 'first' : '');
@@ -112,57 +181,72 @@ export function renderQuiz(box, data) {
       const meter = document.createElement('meter');
       meter.max = round.models;
       meter.value = p.count;
-      li.append(name, meter, el('b', `${round.models}곳 중 ${p.count}곳${p.id === chosen ? ' · 내 선택' : ''}`));
+      li.append(name, meter, el('b', `${round.models}곳 중 ${p.count}곳${p.id === chosen.id ? ' · 내 선택' : ''}`));
       return li;
     }));
     const more = el('p', '', 'hint');
     if (!data.demo) more.append(outside(genrankUrl('q', round.slug), 'GenRank.com에서 이 질문의 답 보기'), ` · ${source()}`);
+    // 결과를 본 자리에서 바로 살 곳을 확인하거나 비교하러 간다.
+    const next = el('div', '', 'next');
+    const links = priceLinks(round.key, top.name);
+    if (links.length) next.append(el('p', `${top.name} 가격 확인`), linkList(links));
+    const compare = el('a', `${round.category} 전체 비교하기`);
+    compare.href = `?c=${encodeURIComponent(round.key)}`;
+    next.append(compare);
     const last = index === rounds.length - 1;
+    const note = status();
     box.replaceChildren(
-      el('p', `${index + 1} / ${rounds.length} · ${round.category}`, 'step'),
+      progress(round.category),
       el('h3', round.text),
       el('p', hit ? 'AI들과 같은 걸 골랐어요.' : `AI들이 가장 많이 고른 이름: ${top.name}`, 'verdict'),
       el('p', top.count * 2 <= round.models ? `그래도 ${round.models}곳 중 ${top.count}곳뿐이에요. 절반을 넘긴 이름이 없어요.` : '', 'hint'),
       bars,
       more,
-      button(last ? '결과 보기' : '다음 문제', 'ask', () => { if (last) return done(); index++; ask(); }),
+      button(last ? '결과 영수증 뽑기' : '다음 문제', 'ask', () => { if (last) return done(); index++; ask(); }),
+      button('이 문제 친구에게 내기', 'plain', () => send(`AI ${round.models}곳은 뭘 골랐을까? "${round.text}"\n${home()}?quiz=${encodeURIComponent(round.slug)}`, note)),
+      note,
+      next,
     );
-    box.querySelector('button.ask').focus();
+    box.querySelector('button.ask').focus({ preventScroll: true });
   }
 
   function done() {
-    const url = location.origin + location.pathname;
-    const text = `AI ${rounds[0].models}곳이 뭘 골랐는지 ${rounds.length}문제 중 ${score}개 맞혔어요. ${url}`;
-    const status = el('p', '', 'hint');
-    status.setAttribute('role', 'status');
-    box.replaceChildren(
-      el('p', '이번 주 결과', 'step'),
-      el('h3', `${rounds.length}문제 중 ${score}개가 AI들과 같았어요`),
-      el('p', '문제는 매주 월요일에 새 측정으로 바뀌어요.', 'hint'),
-      button('친구에게 문제 보내기', 'ask', async () => {
-        try {
-          if (navigator.share) await navigator.share({ text });
-          else {
-            await navigator.clipboard.writeText(text);
-            status.textContent = '복사했어요. 붙여넣어 보내세요.';
-          }
-        } catch (error) {
-          if (error.name !== 'AbortError') status.textContent = text;
-        }
-      }),
-      button('월요일 알림을 캘린더에 넣기', 'plain', () => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([weeklyReminder(url)], { type: 'text/calendar' }));
-        link.download = 'ai-quiz-monday.ics';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      }),
-      button('처음부터 다시', 'plain', () => { index = 0; score = 0; ask(); }),
-      status,
+    const score = results.filter((r) => r.hit).length;
+    const note = status();
+    const paper = el('div', '', 'receipt print');
+    const lines = el('dl');
+    lines.append(...results.map((r) => {
+      const line = el('div', '', 'line');
+      line.append(el('dt', `${r.hit ? '●' : '○'} ${r.category}`), el('dd', `내 선택 ${r.mine}\nAI 1위 ${r.top} (${r.models}곳 중 ${r.count}곳)`));
+      return line;
+    }));
+    paper.append(
+      el('h2', 'AI 맞히기 영수증'),
+      el('p', source(), 'meta'),
+      el('p', `${rounds.length}문제 중 ${score}개가 AI들과 같았어요`, 'fact'),
+      lines,
     );
+    box.replaceChildren(
+      paper,
+      el('p', '문제는 매주 월요일에 새 측정으로 바뀌어요.', 'hint'),
+      button('친구에게 결과 보내기', 'ask', () => send(shareText(rounds[0].models, results, home()), note)),
+      button('영수증 이미지로 저장', 'plain', () => drawResult(results, week).toBlob((blob) => download(blob, 'ai-quiz-receipt.png'))),
+      button('월요일 알림을 캘린더에 넣기', 'plain', () => download(new Blob([weeklyReminder(home())], { type: 'text/calendar' }), 'ai-quiz-monday.ics')),
+      button('처음부터 다시', 'plain', () => { index = 0; results = []; ask(); }),
+      note,
+    );
+    box.scrollIntoView({ block: 'start' });
   }
 
   if (rounds.length) ask();
+}
+
+function download(blob, name) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 export function renderFindings(box, data) {

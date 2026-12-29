@@ -251,6 +251,16 @@ h1 span { color: #c8321e; }
 .bars .first a, .bars .first span { color: #c8321e; font-weight: 800; }
 .bars a { color: inherit; text-underline-offset: 3px; }
 .quiz > button.plain { width: 100%; margin-bottom: 8px; }
+.quiz .step { display: flex; justify-content: space-between; gap: 8px; }
+.quiz .dots { flex: none; color: #c8321e; letter-spacing: 1px; }
+.quiz .receipt { margin-top: 0; }
+.quiz .receipt .fact { text-align: center; margin-bottom: 8px; }
+.quiz .receipt .line { display: block; margin: 0; padding: 10px 0; border-top: 1px dashed #8a867d; }
+.quiz .receipt dt { font-weight: 700; }
+.quiz .receipt dd { margin: 2px 0 0; text-align: left; font-size: 14px; }
+.next { margin-top: 8px; border-top: 1px dashed #8a867d; font-size: 13px; }
+.next p { margin: 10px 0 6px; font-weight: 700; }
+.next > a { display: inline-block; margin-top: 10px; color: #8a2314; }
 .findings h2 { margin-top: 32px; }
 .fact { margin: 14px 0 0; font-size: 18px; font-weight: 800; line-height: 1.45; }
 .findings ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
