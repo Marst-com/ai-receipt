@@ -20,7 +20,8 @@
     <div class="wrap">
       <h1><button type="button" id="home">AI 추천 <span>영수증</span></button></h1>
       <nav class="tabs" aria-label="방식 고르기">
-        <button type="button" id="tab-check" aria-pressed="true">답변 확인</button>
+        <button type="button" id="tab-play" aria-pressed="true">맞히기</button>
+        <button type="button" id="tab-check" aria-pressed="false">답변 검사</button>
         <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
       </nav>
     </div>
@@ -31,19 +32,21 @@
       지금은 <strong>가상의 브랜드로 만든 예시 데이터</strong>예요. 실제 판단에 쓰지 마세요.
     </p>
 
-    <div id="check">
     <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
     <p id="stale" class="banner" hidden></p>
     <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
-    <div id="intro">
-      <h2 class="hero">사기 전에 맞혀 보세요.<br>AI 6곳은 <em>뭘 골랐을까?</em></h2>
-      <p class="lead">고르면 바로 AI들의 답이 펼쳐져요. 받은 AI 추천 답변이 있다면 <button type="button" id="jump" class="link">붙여넣어 검사하기</button></p>
+
+    <div id="play">
+      <h2 class="hero">AI 6곳은<br><em>뭘 골랐을까?</em></h2>
+      <p class="lead">하나를 눌러 보세요.</p>
       <section id="quiz" class="quiz" aria-live="polite" hidden></section>
       <section id="findings" class="findings" hidden><!--findings--></section>
     </div>
+
+    <div id="check" hidden>
     <section class="compose">
-      <h2>받은 AI 답변, 결제 전에 <em>빨간펜</em></h2>
-      <p class="lead">AI가 골라 준 걸 사기 직전이라면 그 답변을 붙여넣으세요. 빠진 1위와 일부 AI만 추천한 곳을 짚어 드려요.</p>
+      <h2 class="hero">AI 답변에<br><em>빨간펜.</em></h2>
+      <ol class="steps"><li>AI 답변 복사</li><li>여기에 붙여넣기</li><li>빨간 표시 확인</li></ol>
       <label for="answer" class="sr">AI가 해준 추천 답변</label>
       <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
                 placeholder="여기에 AI의 추천 답변을 붙여넣으세요"></textarea>

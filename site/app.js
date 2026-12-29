@@ -13,8 +13,8 @@ const added = new Set();
 const removed = new Set();
 let receipt = null;
 let browse;
-// 분야 페이지에서 넘어온 주소(?c=분야)만 찾기 화면으로 연다.
-let mode = new URLSearchParams(location.search).has('c') ? 'browse' : 'check';
+// 맞히기가 첫 화면이다. 분야 페이지에서 넘어온 주소(?c=분야)는 찾기 화면으로 연다.
+let mode = new URLSearchParams(location.search).has('c') ? 'browse' : 'play';
 
 async function loadData() {
   for (const url of ['data/data.json', 'data/demo.json']) {
@@ -87,7 +87,6 @@ function analyze() {
   const matches = findBrands(text, matcher);
   const blank = !text.trim();
 
-  $('intro').hidden = !blank;
   $('unsupported').hidden = blank || matches.length > 0;
   $('found').hidden = blank || matches.length === 0;
   $('result').hidden = true;
@@ -149,7 +148,6 @@ function show(next) {
   $('proof').replaceChildren();
   $('prices').replaceChildren();
   $('save').hidden = $('ask').hidden = !next.question;
-  $('intro').hidden = true;
   $('share').hidden = !next.question || !canShare;
 }
 
@@ -174,20 +172,19 @@ function showPrices(categoryKey, ids) {
 
 function setMode(next) {
   mode = next;
-  for (const name of ['check', 'browse']) {
+  for (const name of ['play', 'check', 'browse']) {
     $(`tab-${name}`).setAttribute('aria-pressed', name === mode);
     $(name).hidden = name !== mode;
   }
-  if (mode === 'browse') {
-    $('found').hidden = true;
-    show(null);
-  } else {
-    analyze();
-  }
+  if (mode === 'check') return analyze();
+  $('found').hidden = true;
+  $('status').hidden = true;
+  show(null);
 }
+$('tab-play').addEventListener('click', () => setMode('play'));
 $('tab-check').addEventListener('click', () => setMode('check'));
 $('tab-browse').addEventListener('click', () => setMode('browse'));
-$('home').addEventListener('click', () => setMode('check'));
+$('home').addEventListener('click', () => setMode('play'));
 
 const canShare = Boolean(navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
 
@@ -279,10 +276,6 @@ $('ask').addEventListener('click', async () => {
 });
 
 $('example').disabled = true;
-$('jump').addEventListener('click', () => {
-  $('answer').scrollIntoView({ block: 'center' });
-  answer.focus({ preventScroll: true });
-});
 $('retry').addEventListener('click', () => location.reload());
 try {
   data = await loadData();

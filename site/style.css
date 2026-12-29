@@ -229,8 +229,7 @@ h1 span { color: #c8321e; }
 .tabs button[aria-pressed="true"] { color: #1c1b19; border-bottom-color: #c8321e; }
 
 /* 첫 화면 */
-#check { max-width: 520px; margin: 0 auto; }
-.link { min-height: 0; padding: 0; border: 0; background: none; color: #8a2314; text-decoration: underline; text-underline-offset: 3px; }
+#play, #check { max-width: 520px; margin: 0 auto; }
 .quiz { background: #fff; padding: 16px 18px 18px; box-shadow: 0 2px 12px rgb(0 0 0 / 10%); }
 .quiz h3 { margin: 2px 0 4px; font-size: 21px; line-height: 1.35; letter-spacing: -0.5px; }
 .quiz .step { margin: 0; font-size: 13px; color: #5f5b53; font-variant-numeric: tabular-nums; }
@@ -266,9 +265,11 @@ h1 span { color: #c8321e; }
 .findings ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
 .findings li { margin: 4px 0; }
 .findings a { color: #8a2314; }
-.compose { margin-top: 32px; border-top: 2px solid #1c1b19; }
-.compose h2 { font-size: 22px; margin-top: 20px; }
-.compose h2 em { font-style: normal; color: #c8321e; }
+.steps { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; font-size: 14px; font-weight: 700; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: inline-block; width: 22px; margin-right: 6px; border-radius: 50%; background: #1c1b19; color: #fff; font-size: 12px; line-height: 22px; text-align: center; }
+#play .lead { font-size: 17px; font-weight: 700; }
+.option::after { content: "›"; float: right; font-size: 22px; line-height: 1; }
 .hero { margin: 16px 0 10px; font-size: 34px; line-height: 1.2; letter-spacing: -1.5px; }
 .hero em { font-style: normal; color: #c8321e; text-decoration: underline wavy #c8321e 2px; text-underline-offset: 8px; }
 .lead { margin: 0 0 14px; font-size: 15px; color: #45423b; }

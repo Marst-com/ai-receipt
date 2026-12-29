@@ -161,10 +161,11 @@ export function renderQuiz(box, data) {
     const round = rounds[index];
     const list = el('div', '', 'options');
     list.append(...round.options.map((p) => button(p.name, 'option', () => reveal(round, p))));
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', `AI ${round.models}곳이 가장 많이 고른 것 하나를 고르세요`);
     box.replaceChildren(
       progress(round.category),
       el('h3', round.text),
-      el('p', `AI ${round.models}곳에 물었을 때 가장 많이 나온 이름은?`, 'hint'),
       list,
     );
   }
