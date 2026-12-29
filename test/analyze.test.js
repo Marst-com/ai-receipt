@@ -73,7 +73,7 @@ test('빠진 후보는 상위 3개 중 글에 없는 브랜드', () => {
 test('1위가 빠지면 첫 줄과 다시 물을 질문에 이름이 나온다', () => {
   const list = [entry('a', 1, 1, 6), entry('c', 2, 2, 6)];
   const receipt = buildReceipt(data(list), 'coffee', ['c']);
-  assert.equal(receipt.headline, '이 답변에 빠진 1위: 모카랩');
+  assert.equal(receipt.headline, '1등이 빠졌어요: 모카랩');
   assert.match(receipt.question, /모카랩\(분야 1위\)가 상위인데 왜 빠졌는지/);
 });
 
@@ -107,7 +107,7 @@ test('제품은 가격비교 링크, 앱·서비스는 요금 검색 링크', ()
 
 test('둘러보기 영수증은 고른 것을 기준으로 말한다', () => {
   const receipt = buildReceipt(data([entry('a', 1, 1, 6), entry('c', 2, 2, 1)]), 'coffee', ['a', 'c'], { browse: true });
-  assert.equal(receipt.headline, '고른 2개 중 1개를 AI 과반이 추천해요');
+  assert.equal(receipt.headline, '고른 2개 중 1개를 AI 절반 넘게 추천해요');
   assert.equal(receipt.partial, '고른 것만 검사했어요.');
 });
 
@@ -161,8 +161,8 @@ test('빨간펜: 처음 나온 자리에만 메모하고 빠진 1위를 적는�
   const result = annotate(data, 'products-x', text, matches, ['a']);
   const notes = result.parts.filter((p) => p.note);
   assert.equal(notes.length, 1);
-  assert.match(notes[0].note, /6개 중 1개만 자주 추천 · 순위 9위→2위/);
-  assert.match(result.missing, /빠진 1위: 다라/);
+  assert.match(notes[0].note, /6개 중 1개만 추천 · 지난주 9위→2위/);
+  assert.match(result.missing, /1등은 다라/);
   assert.equal(result.red, 2);
   assert.equal(result.parts.map((p) => p.text).join(''), '가나 추천. 가나 좋아요');
 });

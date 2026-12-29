@@ -126,12 +126,12 @@ export function pickCategory(matches, categories) {
 }
 
 export function rankChange(entry, rankMove) {
-  if (entry.previousRank == null) return { status: 'unknown', text: '비교 불가' };
+  if (entry.previousRank == null) return { status: 'unknown', text: '지난주 기록 없음' };
   const diff = entry.previousRank - entry.rank;
   const path = `${entry.previousRank}위 → ${entry.rank}위`;
   return Math.abs(diff) >= rankMove
-    ? { status: 'moved', text: `변동 (${path})` }
-    : { status: 'steady', text: `큰 변동 없음 (${path})` };
+    ? { status: 'moved', text: `크게 바뀜 (${path})` }
+    : { status: 'steady', text: `비슷해요 (${path})` };
 }
 
 export const SOURCE_LABELS = {
@@ -139,7 +139,7 @@ export const SOURCE_LABELS = {
   media: '언론', reference: '백과·자료', public: '공공', other: '기타',
 };
 
-export const VERDICT = { match: '단서 일치', check: '더 확인하세요', none: '판단할 데이터 없음' };
+export const VERDICT = { match: '걸리는 점 없음', check: '더 확인하세요', none: '확인할 자료 없음' };
 export const WARNING = 'AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.';
 
 // 앱은 가격을 모으지 않는다. 누르면 해당 사이트의 검색 결과가 열린다.
@@ -179,8 +179,8 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
   const agreement = entries.map((e) => {
     const known = e.agree != null && category.models > 0;
     const majority = known && e.agree > category.models / 2;
-    if (!known) reasons.push(`${nameOf(e)}: 모델별 데이터가 없어요`);
-    else if (!majority) reasons.push(`${nameOf(e)}: AI 모델 ${category.models}개 중 ${e.agree}개만 자주 추천해요`);
+    if (!known) reasons.push(`${nameOf(e)}: 몇 개의 AI가 추천하는지 자료가 없어요`);
+    else if (!majority) reasons.push(`${nameOf(e)}: AI ${category.models}개 중 ${e.agree}개만 추천해요`);
     const dots = known ? '●'.repeat(e.agree) + '○'.repeat(Math.max(0, category.models - e.agree)) : '';
     return {
       label: nameOf(e),
@@ -191,7 +191,7 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
 
   const ranks = entries.map((e) => {
     const change = rankChange(e, data.rules.rankMove);
-    if (change.status === 'moved') reasons.push(`${nameOf(e)}: 지난주보다 순위가 크게 움직였어요`);
+    if (change.status === 'moved') reasons.push(`${nameOf(e)}: 지난주보다 순위가 크게 바뀌었어요`);
     if (change.status === 'unknown') reasons.push(`${nameOf(e)}: 지난주 순위와 비교할 수 없어요`);
     return { label: nameOf(e), value: change.text, flag: change.status !== 'steady' };
   });
@@ -207,8 +207,8 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
       .slice(0, 3)
       .map(([type, share]) => `${SOURCE_LABELS[type] ?? '기타'} ${share}%`)
       .join(' · ');
-    const official = officialShare == null ? '계산할 수 없음' : `${officialShare}%`;
-    return { label: nameOf(e), value: mix ? `${mix}\n공식 사이트 ${official}` : '출처 데이터 없음' };
+    const official = officialShare == null ? '' : `\n공식 사이트 ${officialShare}%`;
+    return { label: nameOf(e), value: mix ? `${mix}${official}` : '자료 없음' };
   });
 
   const verdict = !entries.length ? VERDICT.none : reasons.length ? VERDICT.check : VERDICT.match;
@@ -218,11 +218,11 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
   const minority = agreement.filter((r) => r.flag).length;
   let headline = '';
   if (entries.length) {
-    if (top) headline = `이 답변에 빠진 1위: ${nameOf(top)}`;
-    else if (missing.length) headline = `상위 3곳 중 ${missing.length}곳이 이 답변에 없어요`;
-    else if (minority) headline = `${minority}곳은 AI 모델 과반의 추천을 확인하지 못했어요`;
-    else if (reasons.length) headline = '지난주 순위와 함께 다시 볼 곳이 있어요';
-    else headline = '상위 후보가 다 있고, AI 과반이 추천해요';
+    if (top) headline = `1등이 빠졌어요: ${nameOf(top)}`;
+    else if (missing.length) headline = `인기 상위 3곳 중 ${missing.length}곳이 답에 없어요`;
+    else if (minority) headline = `${minority}곳은 AI 절반 이하만 추천해요`;
+    else if (reasons.length) headline = '지난주보다 순위가 바뀐 곳이 있어요';
+    else headline = '인기 상위가 다 있고, AI 절반 넘게 추천해요';
   }
 
   // 같은 AI에게 이어서 물어볼 질문. 브랜드 이름은 데이터에 있는 것만 쓴다.
@@ -234,7 +234,7 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
   ].filter(Boolean).join('\n');
 
   if (browse && entries.length) {
-    headline = `고른 ${entries.length}개 중 ${entries.length - minority}개를 AI 과반이 추천해요`;
+    headline = `고른 ${entries.length}개 중 ${entries.length - minority}개를 AI 절반 넘게 추천해요`;
   }
 
   return {
@@ -246,20 +246,20 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
     ].join('\n') : question,
     partial: browse
       ? '고른 것만 검사했어요.'
-      : `인식한 브랜드 ${entries.length}개만 검사했어요. 데이터에 없는 이름은 빠져 있어요.`,
+      : `답에서 알아본 브랜드 ${entries.length}개를 확인했어요. 자료에 없는 이름은 뺐어요.`,
     demo: Boolean(data.demo),
     categoryName: category?.name ?? '',
     genrank: category && !data.demo ? genrankUrl('c', category.key) : '',
     weekStart: data.weekStart,
     sections: [
-      { title: 'AI 동의', rows: agreement, note: `분야 답변의 ${Math.round((data.rules.mentionThreshold ?? 0.2) * 100)}% 이상에서 언급` },
-      { title: '순위 변동', rows: ranks },
+      { title: 'AI 몇 개가 추천했나', rows: agreement },
+      { title: '지난주와 순위', rows: ranks },
       {
-        title: browse ? '담지 않은 상위 후보' : '빠진 후보',
+        title: browse ? '담지 않은 인기 후보' : '답에서 빠진 인기 후보',
         rows: missing,
-        empty: browse ? '상위 3개를 모두 담았어요' : '상위 3개가 모두 글에 있어요',
+        empty: browse ? '상위 3개를 모두 담았어요' : '인기 상위 3개가 모두 답에 있어요',
       },
-      { title: '근거 출처', rows: sources, note: '자주 인용된 출처 기준' },
+      { title: 'AI가 참고한 글', rows: sources },
     ],
     verdict,
     reasons: verdict === VERDICT.check ? reasons : [],
@@ -355,10 +355,10 @@ export function annotate(data, categoryKey, text, matches, selectedIds) {
       const known = entry.agree != null && category.models > 0;
       const majority = known && entry.agree > category.models / 2;
       const change = rankChange(entry, data.rules.rankMove);
-      const notes = [!known ? '모델별 데이터 없음'
-        : majority ? `AI ${category.models}개 중 ${entry.agree}개 추천`
-          : entry.agree ? `AI ${category.models}개 중 ${entry.agree}개만 자주 추천` : `AI ${category.models}개 중 자주 추천한 곳 없음`];
-      if (change.status === 'moved') notes.push(`순위 ${entry.previousRank}위→${entry.rank}위`);
+      const notes = [!known ? '추천 자료 없음'
+        : majority ? `AI ${category.models}개 중 ${entry.agree}개가 추천`
+          : entry.agree ? `AI ${category.models}개 중 ${entry.agree}개만 추천` : 'AI가 거의 추천 안 해요'];
+      if (change.status === 'moved') notes.push(`지난주 ${entry.previousRank}위→${entry.rank}위`);
       part.note = notes.join(' · ');
       part.red = !majority || change.status === 'moved';
       part.slug = data.brands[id].slug;
@@ -371,8 +371,8 @@ export function annotate(data, categoryKey, text, matches, selectedIds) {
   let missing = '';
   let missingSlug;
   if (top && noted.size && !selected.has(String(top.id))) {
-    const count = top.agree == null || !category.models ? '' : ` (AI ${category.models}개 중 ${top.agree}개가 자주 추천)`;
-    missing = `빠진 1위: ${data.brands[top.id].name}${count}`;
+    const count = top.agree == null || !category.models ? '' : ` (AI ${category.models}개 중 ${top.agree}개가 추천)`;
+    missing = `빠졌어요! 1등은 ${data.brands[top.id].name}${count}`;
     missingSlug = data.brands[top.id].slug;
     red += 1;
   }

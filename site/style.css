@@ -234,6 +234,7 @@ h1 span { color: #c8321e; }
 .quiz h3 { margin: 2px 0 4px; font-size: 21px; line-height: 1.35; letter-spacing: -0.5px; }
 .quiz .step { margin: 0; font-size: 13px; color: #5f5b53; font-variant-numeric: tabular-nums; }
 .quiz .hint:empty { display: none; }
+strong.red { color: #c8321e; }
 .quiz .label { margin: 10px 0 4px; font-size: 13px; color: #5f5b53; }
 .quiz h3.bubble { display: inline-block; margin: 0; padding: 12px 16px; background: #1c1b19; color: #fff; border-radius: 4px 18px 18px 18px; }
 .quiz .how { margin: 14px 0 0; font-weight: 800; }

@@ -67,9 +67,9 @@ function proofread({ parts, missing, missingSlug, red }) {
     insert.append(note(missing, '', missingSlug));
     paper.append(insert);
   }
-  const measured = data.demo ? '' : `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com · 메모를 누르면 원본이 열려요.`;
+  const measured = data.demo ? '' : `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com · 빨간 글씨를 누르면 근거가 열려요.`;
   $('proof').replaceChildren(
-    el('h2', red ? `빨간펜 ${red}곳 — 결제 전에 여기를 다시 보세요` : '빨간펜을 칠 곳은 없었어요'),
+    el('h2', red ? `사기 전에 다시 볼 곳 ${red}개` : '빨간 표시를 할 곳이 없었어요'),
     paper,
     el('p', measured, 'hint'),
   );
@@ -272,7 +272,7 @@ $('share').addEventListener('click', async () => {
 $('ask').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(receipt.question);
-    $('copied').textContent = '복사했어요. 추천해 준 AI에게 그대로 붙여넣어 보세요.';
+    $('copied').textContent = '복사했어요. 추천해 준 AI의 대화창에 붙여넣고 보내 보세요.';
   } catch {
     $('copied').textContent = receipt.question;
   }

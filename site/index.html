@@ -45,11 +45,12 @@
 
     <div id="check" hidden>
     <section class="compose">
-      <h2 class="hero">AI 답변에<br><em>빨간펜.</em></h2>
-      <ol class="steps"><li>AI 답변 복사</li><li>여기에 붙여넣기</li><li>빨간 표시 확인</li></ol>
+      <h2 class="hero">AI 추천,<br><em>그대로 사도 될까?</em></h2>
+      <p class="lead">챗GPT 같은 AI가 해준 추천을 붙여넣어 보세요. AI들이 잘 안 꼽는 곳과 빠뜨린 1등을 <strong class="red">빨간색</strong>으로 표시해 드려요.</p>
+      <ol class="steps"><li>AI의 추천 답 복사</li><li>아래에 붙여넣기</li><li>빨간 표시 확인</li></ol>
       <label for="answer" class="sr">AI가 해준 추천 답변</label>
       <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
-                placeholder="여기에 AI의 추천 답변을 붙여넣으세요"></textarea>
+                placeholder="예) 챗GPT에게 &quot;캐리어 추천해줘&quot; 하고 받은 답을 여기에 붙여넣기"></textarea>
       <div class="row">
         <button type="button" id="paste" class="go" hidden>붙여넣고 검사하기</button>
         <button type="button" id="example" class="plain">예시로 해보기</button>
@@ -90,7 +91,7 @@
 
     <section id="result" aria-live="polite" hidden>
       <div id="proof"></div>
-      <button type="button" id="ask" class="ask">이 내용으로 AI에게 따져 물을 질문 복사</button>
+      <button type="button" id="ask" class="ask">AI에게 다시 물어볼 질문 복사</button>
       <p id="copied" class="hint" role="status"></p>
       <article id="receipt" class="receipt"></article>
       <div class="actions">
@@ -101,7 +102,7 @@
     </section>
 
     <section id="found" hidden>
-      <h2>분야나 브랜드가 다르면 고치세요</h2>
+      <h2>잘못 알아본 게 있으면 고치세요</h2>
       <label for="category">분야</label>
       <select id="category"></select>
       <ul id="chips" class="chips"></ul>

@@ -33,7 +33,7 @@ export function renderReceipt(target, receipt) {
     target.append(heading, list);
   }
 
-  target.append(el('h3', '합계'), el('p', receipt.verdict, 'verdict'));
+  target.append(el('h3', '결과'), el('p', receipt.verdict, 'verdict'));
   const reasons = el('ul');
   reasons.append(...receipt.reasons.map((reason) => el('li', reason)));
   target.append(reasons, el('p', WARNING, 'warning'),
@@ -121,7 +121,7 @@ export function drawReceipt(receipt) {
     if (!section.rows.length) text(section.empty ?? '해당 없음');
   }
   rule();
-  text('합계', { bold: true });
+  text('결과', { bold: true });
   y += 10;
   ctx.font = `700 22px ${FONT}`;
   const stampWidth = ctx.measureText(receipt.verdict).width + 36;
