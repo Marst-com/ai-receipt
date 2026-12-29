@@ -300,3 +300,5 @@ a.note { text-decoration: none; }
 .tiles li small { flex: none; max-width: 46%; font-size: 13px; color: #5f5b53; text-align: right; }
 #cats-title small { display: block; font-size: 13px; font-weight: 400; color: #5f5b53; }
 .all { margin-top: 24px; font-size: 13px; color: #5f5b53; }
+.use { margin-top: 12px; min-height: 52px; font-size: 17px; }
+.use:disabled { opacity: 0.45; cursor: default; }

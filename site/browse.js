@@ -44,7 +44,7 @@ const source = (type, id) => {
   return box;
 };
 
-export function createBrowse(data, matcher) {
+export function createBrowse(data, matcher, onUse) {
   // 이름을 누르면 GenRank.com의 그 브랜드 페이지가 열린다. 주소가 없으면 글자만 둔다.
   const named = (tag, id, text, className) => {
     const node = document.createElement(tag);
@@ -83,6 +83,7 @@ export function createBrowse(data, matcher) {
     const entries = [...(category?.brands ?? [])]
       .filter((e) => picked.has(String(e.id)))
       .sort((a, b) => a.rank - b.rank);
+    $('use').disabled = !entries.length; // 담은 것이 있어야 넘어갈 수 있다.
     $('compare').hidden = entries.length < 2;
     if (entries.length < 2) return $('compare').replaceChildren();
 
@@ -341,6 +342,7 @@ export function createBrowse(data, matcher) {
       renderCards();
     });
   }
+  $('use').addEventListener('click', () => onUse(key, [...picked]));
   $('more').addEventListener('click', () => {
     shown += PAGE;
     renderCards();

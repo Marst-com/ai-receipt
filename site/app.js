@@ -285,7 +285,16 @@ try {
   $('demo-banner').hidden = !data.demo;
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));
   $('example').disabled = false;
-  browse = createBrowse(data, matcher);
+  // 찾기에서 담은 것을 들고 답변 확인 탭으로 옮겨 영수증을 만든다.
+  browse = createBrowse(data, matcher, (categoryKey, ids) => {
+    answer.value = '';
+    reset();
+    setMode('check');
+    $('sample').hidden = true;
+    show(buildReceipt(data, categoryKey, ids, { browse: true }));
+    showPrices(categoryKey, ids);
+    $('receipt').scrollIntoView({ block: 'start' });
+  });
   setMode(mode);
 } catch {
   $('status').textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
