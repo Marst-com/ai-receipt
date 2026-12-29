@@ -39,5 +39,5 @@ test('알림 일정은 다음 월요일부터 매주 반복된다', () => {
 test('친구가 보낸 문제를 먼저 내고, 결과 글에는 답이 드러나지 않는다', () => {
   assert.equal(quizRounds(data, 5, 'other')[0].slug, 'other');
   assert.equal(quizRounds(data, 5, 'clear')[0].slug, 'clear');
-  assert.equal(shareText(6, [{ hit: true, top: '비밀' }, { hit: false }], 'https://x.example/'), 'AI 6곳은 뭘 골랐을까? ●○ 2문제 중 1개\nhttps://x.example/');
+  assert.equal(shareText(6, [{ hit: true, top: '비밀' }, { hit: false }], 'https://x.example/'), 'AI 6개가 가장 많이 추천한 건? ●○ 2문제 중 1개\nhttps://x.example/');
 });

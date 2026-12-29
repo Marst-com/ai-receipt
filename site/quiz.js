@@ -50,7 +50,7 @@ export function quizRounds(data, count = 5, first = null) {
 // 친구에게 보내는 글. 맞힌 문제는 ●, 아닌 문제는 ○라서 답은 드러나지 않는다.
 export function shareText(models, results, url) {
   const score = results.filter((r) => r.hit).length;
-  return `AI ${models}곳은 뭘 골랐을까? ${results.map((r) => (r.hit ? '●' : '○')).join('')} ${results.length}문제 중 ${score}개\n${url}`;
+  return `AI ${models}개가 가장 많이 추천한 건? ${results.map((r) => (r.hit ? '●' : '○')).join('')} ${results.length}문제 중 ${score}개\n${url}`;
 }
 
 // 결과를 영수증 그림으로 그린다.
@@ -69,7 +69,7 @@ function drawResult(results, week) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, canvas.height);
   text('AI 맞히기 영수증', W / 2, 70, 40, { bold: true, align: 'center' });
-  text(`${results.length}문제 중 ${results.filter((r) => r.hit).length}개가 AI들과 같았어요`, W / 2, 118, 28, { align: 'center' });
+  text(`${results.length}문제 중 ${results.filter((r) => r.hit).length}개를 맞혔어요`, W / 2, 118, 28, { align: 'center' });
   results.forEach((r, i) => {
     const y = 160 + i * 130;
     ctx.fillStyle = '#8a867d';
@@ -77,7 +77,7 @@ function drawResult(results, week) {
     text(r.category, 40, y + 38, 22, { color: '#5f5b53' });
     text(r.hit ? '●' : '○', W - 40, y + 38, 28, { color: '#c8321e', align: 'right' });
     text(`내 선택  ${r.mine}`, 40, y + 74, 26);
-    text(`AI 1위  ${r.top} (${r.models}곳 중 ${r.count}곳)`, 40, y + 108, 26, { bold: true });
+    text(`AI 추천 1등  ${r.top} (AI ${r.count}개)`, 40, y + 108, 26, { bold: true });
   });
   text(`${week ? `${week} 주 측정 · ` : ''}출처: GenRank.com`, W / 2, canvas.height - 36, 22, { color: '#5f5b53', align: 'center' });
   return canvas;
@@ -92,7 +92,7 @@ export function weeklyReminder(url, now = new Date()) {
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ai-receipt//KO', 'BEGIN:VEVENT',
     'UID:weekly-quiz@ai-receipt', `DTSTAMP:${stamp}`, `DTSTART:${day}T090000`, 'DURATION:PT5M',
-    'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:AI 6곳은 뭘 골랐을까? 이번 주 새 문제', `DESCRIPTION:${url}`, `URL:${url}`,
+    'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:AI 퀴즈 이번 주 새 문제', `DESCRIPTION:${url}`, `URL:${url}`,
     'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
 }
@@ -162,10 +162,12 @@ export function renderQuiz(box, data) {
     const list = el('div', '', 'options');
     list.append(...round.options.map((p) => button(p.name, 'option', () => reveal(round, p))));
     list.setAttribute('role', 'group');
-    list.setAttribute('aria-label', `AI ${round.models}곳이 가장 많이 고른 것 하나를 고르세요`);
+    list.setAttribute('aria-label', '보기');
     box.replaceChildren(
       progress(round.category),
-      el('h3', round.text),
+      el('p', 'AI에게 이렇게 물었어요', 'label'),
+      el('h3', round.text, 'bubble'),
+      el('p', `AI ${round.models}개가 가장 많이 추천한 것은? 하나를 누르세요.`, 'how'),
       list,
     );
     // 앞 문제의 답이 길어 아래로 내려와 있으면, 새 문제의 처음으로 올린다.
@@ -184,7 +186,7 @@ export function renderQuiz(box, data) {
       const meter = document.createElement('meter');
       meter.max = round.models;
       meter.value = p.count;
-      li.append(name, meter, el('b', `${round.models}곳 중 ${p.count}곳${p.id === chosen.id ? ' · 내 선택' : ''}`));
+      li.append(name, meter, el('b', `AI ${p.count}개가 추천${p.id === chosen.id ? ' · 내 선택' : ''}`));
       return li;
     }));
     const more = el('p', '', 'hint');
@@ -201,12 +203,12 @@ export function renderQuiz(box, data) {
     box.replaceChildren(
       progress(round.category),
       el('h3', round.text),
-      el('p', hit ? 'AI들과 같은 걸 골랐어요.' : `AI들이 가장 많이 고른 이름: ${top.name}`, 'verdict'),
-      el('p', top.count * 2 <= round.models ? `그래도 ${round.models}곳 중 ${top.count}곳뿐이에요. 절반을 넘긴 이름이 없어요.` : '', 'hint'),
+      el('p', hit ? '맞혔어요! AI가 가장 많이 추천한 답이에요.' : `아쉬워요. 가장 많이 추천받은 건 ${top.name}`, 'verdict'),
+      el('p', top.count * 2 <= round.models ? `그런데 1등도 AI ${round.models}개 중 ${top.count}개만 추천했어요. AI마다 답이 달라요.` : '', 'hint'),
       bars,
       more,
       button(last ? '결과 영수증 뽑기' : '다음 문제', 'ask', () => { if (last) return done(); index++; ask(); }),
-      button('이 문제 친구에게 내기', 'plain', () => send(`AI ${round.models}곳은 뭘 골랐을까? "${round.text}"\n${home()}?quiz=${encodeURIComponent(round.slug)}`, note)),
+      button('이 문제 친구에게 내기', 'plain', () => send(`AI ${round.models}개가 가장 많이 추천한 건? "${round.text}"\n${home()}?quiz=${encodeURIComponent(round.slug)}`, note)),
       note,
       next,
     );
@@ -220,13 +222,13 @@ export function renderQuiz(box, data) {
     const lines = el('dl');
     lines.append(...results.map((r) => {
       const line = el('div', '', 'line');
-      line.append(el('dt', `${r.hit ? '●' : '○'} ${r.category}`), el('dd', `내 선택 ${r.mine}\nAI 1위 ${r.top} (${r.models}곳 중 ${r.count}곳)`));
+      line.append(el('dt', `${r.hit ? '●' : '○'} ${r.category}`), el('dd', `내 선택 ${r.mine}\nAI 추천 1등 ${r.top} (AI ${r.count}개)`));
       return line;
     }));
     paper.append(
       el('h2', 'AI 맞히기 영수증'),
       el('p', source(), 'meta'),
-      el('p', `${rounds.length}문제 중 ${score}개가 AI들과 같았어요`, 'fact'),
+      el('p', `${rounds.length}문제 중 ${score}개를 맞혔어요`, 'fact'),
       lines,
     );
     box.replaceChildren(
@@ -272,11 +274,11 @@ export function renderFindings(box, data) {
   };
   const link = (type, slug, label) => (slug && !data.demo ? outside(genrankUrl(type, slug), label) : el('span', label));
   box.replaceChildren(
-    el('h2', '이번 주에 세어 보고 알게 된 것'),
-    el('p', `AI에게 물은 질문 ${total}개 중 ${split.length}개는, 절반을 넘는 AI가 똑같이 고른 이름이 하나도 없었어요.`, 'fact'),
-    evidence(`근거: 그런 질문 ${split.length}개 보기`, split.map((q) => [link('q', q.slug, q.text), ` — 가장 많은 이름도 ${q.models}곳 중 ${q.picks[0].count}곳`])),
-    el('p', `분야 ${categories}곳 중 ${weak.length}곳은, 1위조차 AI 절반 이하만 자주 추천해요.`, 'fact'),
-    evidence(`근거: 그런 분야 ${weak.length}곳 보기`, weak.map((w) => [link('c', w.key, w.category), ` — 1위 ${data.brands[w.id].name}, AI ${w.models}곳 중 ${w.agree}곳`])),
+    el('h2', '알고 있었나요? AI는 생각보다 답이 달라요'),
+    el('p', `질문 ${total}개 중 ${split.length}개는, AI 6개 중 4개 이상이 똑같이 추천한 답이 하나도 없었어요.`, 'fact'),
+    evidence(`근거: 그런 질문 ${split.length}개 보기`, split.map((q) => [link('q', q.slug, q.text), ` — 1등도 AI ${q.picks[0].count}개만 추천`])),
+    el('p', `분야 ${categories}개 중 ${weak.length}개는, 1위 브랜드도 AI 6개 중 3개 이하만 자주 추천해요.`, 'fact'),
+    evidence(`근거: 그런 분야 ${weak.length}개 보기`, weak.map((w) => [link('c', w.key, w.category), ` — 1위 ${data.brands[w.id].name}, AI ${w.agree}개가 자주 추천`])),
     el('p', `${data.weekStart ? `${data.weekStart} 주 측정 · ` : ''}출처: GenRank.com · 세는 것은 이 앱의 계산이에요. 이름이 조금만 달라도 따로 셉니다.`, 'hint'),
   );
 }

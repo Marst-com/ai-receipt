@@ -104,13 +104,13 @@ export function findingsHtml(data) {
   const { total, split, categories, weak } = findings(data);
   if (!total) return '';
   const week = data.weekStart ? `${esc(data.weekStart)} 주 측정 · ` : '';
-  const questions = split.map((q) => `<li>${ext(genrankUrl('q', q.slug), q.text)} — 가장 많은 이름도 ${q.models}곳 중 ${q.picks[0].count}곳</li>`).join('');
-  const weakest = weak.map((w) => `<li>${ext(genrankUrl('c', w.key), w.category)} — 1위 ${esc(data.brands[w.id].name)}, AI ${w.models}곳 중 ${w.agree}곳</li>`).join('');
-  return `<h2>이번 주에 세어 보고 알게 된 것</h2>
-<p class="fact">AI에게 물은 질문 ${total}개 중 ${split.length}개는, 절반을 넘는 AI가 똑같이 고른 이름이 하나도 없었어요.</p>
+  const questions = split.map((q) => `<li>${ext(genrankUrl('q', q.slug), q.text)} — 1등도 AI ${q.picks[0].count}개만 추천</li>`).join('');
+  const weakest = weak.map((w) => `<li>${ext(genrankUrl('c', w.key), w.category)} — 1위 ${esc(data.brands[w.id].name)}, AI ${w.agree}개가 자주 추천</li>`).join('');
+  return `<h2>알고 있었나요? AI는 생각보다 답이 달라요</h2>
+<p class="fact">질문 ${total}개 중 ${split.length}개는, AI 6개 중 4개 이상이 똑같이 추천한 답이 하나도 없었어요.</p>
 <details><summary>근거: 그런 질문 ${split.length}개 보기</summary><ul>${questions}</ul></details>
-<p class="fact">분야 ${categories}곳 중 ${weak.length}곳은, 1위조차 AI 절반 이하만 자주 추천해요.</p>
-<details><summary>근거: 그런 분야 ${weak.length}곳 보기</summary><ul>${weakest}</ul></details>
+<p class="fact">분야 ${categories}개 중 ${weak.length}개는, 1위 브랜드도 AI 6개 중 3개 이하만 자주 추천해요.</p>
+<details><summary>근거: 그런 분야 ${weak.length}개 보기</summary><ul>${weakest}</ul></details>
 <p class="hint">${week}출처: GenRank.com · 세는 것은 이 앱의 계산이에요.</p>`;
 }
 
