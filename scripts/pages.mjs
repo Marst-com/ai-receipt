@@ -146,6 +146,19 @@ export function sampleHtml(data) {
 <p class="hint">${esc(WARNING)}</p>`;
 }
 
+// 첫 화면에 자바스크립트 없이도 이번 주 실제 값과 근거 링크가 보이게 한다.
+export function mineHtml(data) {
+  if (data.demo) return '';
+  const rows = data.categories.slice(0, 6).map((c) => {
+    const first = c.brands.find((b) => b.rank === 1);
+    if (!first || first.agree == null) return '';
+    const brand = data.brands[first.id];
+    return `<li>${ext(genrankUrl('c', c.key), c.name)}: AI ${c.models}개 중 ${first.agree}개가 ${ext(genrankUrl('e', brand.slug), brand.name)} 추천</li>`;
+  }).join('');
+  const week = data.weekStart ? `${esc(data.weekStart)} 주 측정 · ` : '';
+  return `<details class="all"><summary>이번 주 AI들의 1등 먼저 보기</summary><ul>${rows}</ul><p class="hint">${week}출처: GenRank.com</p></details>`;
+}
+
 // GitHub Pages는 파일을 10분간 캐시한다. 배포 직후 옛 화면과 새 코드가 섞이면 멈추므로,
 // 코드와 스타일 주소에 배포 버전을 붙인다.
 export const stamp = (text, version) => text.replace(/((?:src|href)="(?:\.\.\/)*|from '\.\/)([\w-]+\.(?:js|css))(?=["'])/g, `$1$2?v=${version}`);
@@ -231,7 +244,8 @@ ${urls.map((p) => `<url><loc>${esc(base + encodeURI(p))}</loc></url>`).join('\n'
     const found = findingsHtml(data);
     const shown = found ? html.replace('id="findings" class="findings" hidden><!--findings-->', () => `id="findings" class="findings">${found}`) : html;
     const sample = sampleHtml(data);
-    await writeFile(index, shown.replace('<!--sample-->', () => sample).replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
+    const mine = mineHtml(data);
+    await writeFile(index, shown.replace('<!--mine-->', () => mine).replace('<!--sample-->', () => sample).replace('<!--categories-->', `<details class="all"><summary>${esc(summary)}</summary><nav aria-label="분야별 페이지"><ul>${list}</ul></nav></details>`));
   }
   const version = process.env.GITHUB_SHA?.slice(0, 8);
   if (repo && version) {

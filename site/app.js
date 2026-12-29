@@ -2,6 +2,7 @@ import { buildMatcher, findBrands, pickCategory, buildReceipt, priceLinks, annot
 import { createBrowse, linkList } from './browse.js';
 import { renderReceipt, drawReceipt } from './receipt.js';
 import { renderQuiz, renderFindings } from './quiz.js';
+import { renderMine } from './mine.js';
 
 const $ = (id) => document.getElementById(id);
 const answer = $('answer');
@@ -13,10 +14,10 @@ const added = new Set();
 const removed = new Set();
 let receipt = null;
 let browse;
-// 결제 직전에 여는 답변 검사가 첫 화면이다. 분야 페이지에서 넘어온 주소(?c=분야)는 찾기,
+// 첫 화면은 내 물건 채점이다. 분야 페이지에서 넘어온 주소(?c=분야)는 찾기,
 // 친구가 보낸 문제(?quiz=질문)는 퀴즈 화면으로 연다.
 const params = new URLSearchParams(location.search);
-let mode = params.has('c') ? 'browse' : params.has('quiz') ? 'play' : 'check';
+let mode = params.has('c') ? 'browse' : params.has('quiz') ? 'play' : 'mine';
 
 async function loadData() {
   for (const url of ['data/data.json', 'data/demo.json']) {
@@ -177,7 +178,7 @@ function showPrices(categoryKey, ids) {
 
 function setMode(next) {
   mode = next;
-  for (const name of ['play', 'check', 'browse']) {
+  for (const name of ['mine', 'play', 'check', 'browse']) {
     $(`tab-${name}`).setAttribute('aria-pressed', name === mode);
     $(name).hidden = name !== mode;
   }
@@ -187,7 +188,7 @@ function setMode(next) {
   show(null);
 }
 // 탭을 누르면 그 화면의 맨 위부터 보여 준다.
-for (const [id, name] of [['tab-play', 'play'], ['tab-check', 'check'], ['tab-browse', 'browse'], ['home', 'check']]) {
+for (const [id, name] of [['tab-mine', 'mine'], ['tab-play', 'play'], ['tab-check', 'check'], ['tab-browse', 'browse'], ['home', 'mine']]) {
   $(id).addEventListener('click', () => {
     setMode(name);
     scrollTo(0, 0);
@@ -290,6 +291,7 @@ try {
     $('stale').textContent = `새 주 데이터를 아직 받아 오지 못했어요. ${data.weekStart} 주 측정을 보여 드려요.`;
     $('stale').hidden = false;
   }
+  renderMine($('things'), data);
   renderQuiz($('quiz'), data);
   renderFindings($('findings'), data);
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));

@@ -7,10 +7,10 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>AI 추천, 그대로 사도 될까? 붙여넣으면 빨간색으로 확인 — AI 추천 영수증</title>
-  <meta name="description" content="사기 직전에, AI가 해준 추천을 붙여넣어 보세요. 다른 AI들이 잘 안 꼽는 곳과 빠뜨린 1등을 빨간색으로 알려 드려요. 매주 바뀌는 AI 추천 맞히기 퀴즈도 있어요.">
-  <meta property="og:title" content="AI 추천 영수증">
-  <meta property="og:description" content="사기 전에 AI 추천을 붙여넣으면, 빠뜨린 1등을 빨간색으로 알려 드려요.">
+  <title>내 물건, AI도 추천할까? 눌러서 바로 채점 — AI 추천 영수증</title>
+  <meta name="description" content="바꿀까 말까 할 때, 지금 쓰는 물건을 눌러 보세요. AI 6개가 그것도 추천하는지 100점 만점으로 채점하고 친구와 겨룰 수 있어요.">
+  <meta property="og:title" content="내 물건, AI도 추천할까?">
+  <meta property="og:description" content="지금 쓰는 물건을 누르면 AI 픽 점수가 나와요. 너는 몇 점?">
   <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og.png">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -20,8 +20,9 @@
     <div class="wrap">
       <h1><button type="button" id="home">AI 추천 <span>영수증</span></button></h1>
       <nav class="tabs" aria-label="방식 고르기">
-        <button type="button" id="tab-check" aria-pressed="true">내 답변 검사</button>
-        <button type="button" id="tab-play" aria-pressed="false">AI 퀴즈</button>
+        <button type="button" id="tab-mine" aria-pressed="true">내 물건</button>
+        <button type="button" id="tab-check" aria-pressed="false">답변 검사</button>
+        <button type="button" id="tab-play" aria-pressed="false">퀴즈</button>
         <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
       </nav>
     </div>
@@ -34,6 +35,13 @@
     <p id="stale" class="banner" hidden></p>
     <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
 
+    <div id="mine">
+      <h2 class="hero">내 물건,<br><em>AI도 추천할까?</em></h2>
+      <p class="lead">바꿀까 말까 할 때, 지금 쓰는 것을 눌러 AI 6개의 추천과 겨뤄 보세요.</p>
+      <section id="things" aria-live="polite"></section>
+      <!--mine-->
+    </div>
+
     <div id="play" hidden>
       <h2 class="hero">AI가 제일 많이<br><em>추천한 건?</em></h2>
       <p class="lead">AI 6개에게 "뭐 사면 좋아?" 하고 물었어요.<br>가장 많이 나온 답을 맞혀 보세요.</p>
@@ -41,7 +49,7 @@
       <section id="findings" class="findings" hidden><!--findings--></section>
     </div>
 
-    <div id="check">
+    <div id="check" hidden>
     <section class="compose">
       <h2 class="hero">AI 추천,<br><em>그대로 사도 될까?</em></h2>
       <p class="lead">챗GPT 같은 AI가 해준 추천을 붙여넣어 보세요. AI들이 잘 안 꼽는 곳과 빠뜨린 1등을 <strong class="red">빨간색</strong>으로 표시해 드려요.</p>

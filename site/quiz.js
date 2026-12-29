@@ -84,15 +84,15 @@ function drawResult(results, week) {
 }
 
 // 매주 월요일 아침에 반복되는 일정 파일. 서버에 아무것도 남기지 않는 알림이다.
-export function weeklyReminder(url, now = new Date()) {
+export function weeklyReminder(url, now = new Date(), summary = 'AI 퀴즈 이번 주 새 문제') {
   const next = new Date(now);
   next.setDate(next.getDate() + (((8 - next.getDay()) % 7) || 7));
   const day = `${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}${String(next.getDate()).padStart(2, '0')}`;
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ai-receipt//KO', 'BEGIN:VEVENT',
-    'UID:weekly-quiz@ai-receipt', `DTSTAMP:${stamp}`, `DTSTART:${day}T090000`, 'DURATION:PT5M',
-    'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:AI 퀴즈 이번 주 새 문제', `DESCRIPTION:${url}`, `URL:${url}`,
+    `UID:weekly-${summary.length}-${url.length}@ai-receipt`, `DTSTAMP:${stamp}`, `DTSTART:${day}T090000`, 'DURATION:PT5M',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO', `SUMMARY:${summary}`, `DESCRIPTION:${url}`, `URL:${url}`,
     'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');
 }
