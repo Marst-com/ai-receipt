@@ -11,13 +11,15 @@ const data = {
   ] }],
 };
 
-test('추천한 AI 비율로 점수를 매기고, 더 많이 꼽힌 1위를 알려 준다', () => {
+test('순위와 추천한 AI 비율로 점수를 매기고, 더 많이 꼽힌 1위를 알려 준다', () => {
   const row = judge(data, 'products-a', 'y');
   assert.equal(score([row]), 50);
   assert.equal(row.better.name, '가나');
   assert.equal(judge(data, 'products-a', 'x').better, null);
   assert.match(judge(data, 'products-a', 'x').move, /1계단 올랐/);
-  assert.equal(score([judge(data, 'products-a', OTHER)]), 0);
+  // 순위 밖은 0점이 아니라 점수에서 뺀다.
+  assert.equal(score([judge(data, 'products-a', OTHER)]), null);
+  assert.equal(score([row, judge(data, 'products-a', OTHER)]), 50);
   assert.equal(score([]), null);
   assert.equal(title(100), 'AI와 취향이 똑같아요');
   assert.equal(mineReceipt(data, [row]).headline, 'AI 픽 점수 50점');

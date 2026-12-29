@@ -23,19 +23,42 @@ export function decodePicks(text, data) {
   return picks;
 }
 
+// 한 물건의 점수: 순위 점수 70% + '자주 추천한 AI 비율' 30%.
+// 순위 점수는 1위 100점에서 목록 끝 50점까지 고르게 줄어든다. 상위 24위 안에 든 것 자체를 높이 본다.
+export function points(entry, category) {
+  const size = category.brands.length;
+  const byRank = 100 - (50 * (entry.rank - 1)) / Math.max(1, size - 1);
+  if (entry.agree == null || !category.models) return Math.round(byRank);
+  return Math.round(0.7 * byRank + 0.3 * ((100 * entry.agree) / category.models));
+}
+
+// 분야 전체 추천은 적어도, 특정 질문에서는 꼽혔을 수 있다. 가장 많이 꼽힌 질문을 찾는다.
+function asked(category, id) {
+  let best = null;
+  for (const q of category.questions ?? []) {
+    const pick = q.picks.find((p) => String(p.id) === id);
+    if (pick && (!best || pick.count > best.count)) best = { slug: q.slug, text: q.text, count: pick.count, models: q.models };
+  }
+  return best;
+}
+
 export function judge(data, key, id) {
   const category = data.categories.find((c) => c.key === key);
   const entry = category.brands.find((b) => String(b.id) === id);
   const first = category.brands.find((b) => b.rank === 1);
   const models = category.models;
-  const base = { key, id, category: category.name, models };
-  const better = (agree) => (first && String(first.id) !== id && (first.agree ?? 0) > agree
-    ? { id: String(first.id), name: data.brands[first.id].name, slug: data.brands[first.id].slug, agree: first.agree }
+  const base = { key, id, category: category.name, models, question: asked(category, id) };
+  const better = (mine) => (first && String(first.id) !== id && points(first, category) > mine
+    ? {
+      id: String(first.id), name: data.brands[first.id].name, slug: data.brands[first.id].slug,
+      agree: first.agree, points: points(first, category),
+    }
     : null);
   if (!entry) {
     // 골랐던 것이 이번 주 상위 목록에서 빠진 경우도 여기로 온다.
     const name = id === OTHER ? '목록에 없는 것' : data.brands[id].name;
-    return { ...base, name, agree: 0, diff: null, gone: false, move: 'AI 추천 상위 24위 밖', better: better(0) };
+    // 순위 밖은 견줄 자료가 없으므로 0점을 주지 않고 점수에서 뺀다.
+    return { ...base, name, agree: null, points: null, diff: null, gone: false, move: 'AI 추천 상위 24위 밖', better: better(0) };
   }
   const diff = entry.previousRank == null ? null : entry.previousRank - entry.rank;
   const move = diff == null ? `${entry.rank}위 · 지난주 기록 없음`
@@ -43,15 +66,16 @@ export function judge(data, key, id) {
       : diff < 0 ? `${entry.rank}위 · 지난주보다 ${-diff}계단 내렸어요` : `${entry.rank}위 · 지난주와 같아요`;
   return {
     ...base, name: data.brands[id].name, slug: data.brands[id].slug,
-    agree: entry.agree ?? null, diff, gone: false, move, better: better(entry.agree ?? 0),
+    agree: entry.agree ?? null, points: points(entry, category), diff, gone: false, move,
+    better: better(points(entry, category)),
   };
 }
 
-// 고른 물건마다 "추천한 AI 수 / 전체 AI 수"를 구해 평균한 100점 만점 점수.
+// 채점할 수 있는 물건의 점수를 평균한다.
 export function score(rows) {
-  const known = rows.filter((r) => r.agree != null && r.models > 0);
+  const known = rows.filter((r) => r.points != null);
   if (!known.length) return null;
-  return Math.round((100 * known.reduce((sum, r) => sum + r.agree / r.models, 0)) / known.length);
+  return Math.round(known.reduce((sum, r) => sum + r.points, 0) / known.length);
 }
 
 export function title(points) {
@@ -62,22 +86,22 @@ export function title(points) {
 }
 
 export function mineReceipt(data, rows) {
-  const points = score(rows);
+  const total = score(rows);
   return {
     categoryName: '내가 쓰는 물건',
     weekStart: data.weekStart,
     demo: Boolean(data.demo),
     partial: `${rows.length}개를 채점했어요`,
-    headline: points == null ? '' : `AI 픽 점수 ${points}점`,
+    headline: total == null ? '' : `AI 픽 점수 ${total}점`,
     sections: [{
-      title: 'AI 몇 개가 내 것을 자주 추천하나',
+      title: '물건별 점수',
       rows: rows.map((r) => ({
         label: r.name,
-        value: r.agree == null ? '자료 없음' : `${r.models}개 중 ${r.agree}개`,
-        flag: r.agree != null && r.agree <= r.models / 2,
+        value: r.points == null ? '순위 밖 · 점수 제외' : `${r.points}점`,
+        flag: r.points != null && r.points < 50,
       })),
     }],
-    verdict: points == null ? '자료 없음' : title(points),
+    verdict: total == null ? '채점 불가' : title(total),
     reasons: [],
   };
 }
@@ -109,7 +133,7 @@ export function movement(rows) {
 
 // 내 것 하나를 AI가 더 많이 꼽는 것으로 바꿨다고 칠 때의 점수.
 export function swapped(rows, key) {
-  return score(rows.map((r) => (r.key === key && r.better ? { ...r, agree: r.better.agree } : r)));
+  return score(rows.map((r) => (r.key === key && r.better ? { ...r, points: r.better.points } : r)));
 }
 
 // 둘 다 고른 분야에서 누가 더 많은 AI에게 추천받았는지.
@@ -117,8 +141,8 @@ export function duel(mine, theirs) {
   const result = { win: 0, lose: 0, draw: 0 };
   for (const t of theirs) {
     const m = mine.find((r) => r.key === t.key);
-    if (!m || m.agree == null || t.agree == null) continue;
-    result[m.agree > t.agree ? 'win' : m.agree < t.agree ? 'lose' : 'draw'] += 1;
+    if (!m || m.points == null || t.points == null) continue;
+    result[m.points > t.points ? 'win' : m.points < t.points ? 'lose' : 'draw'] += 1;
   }
   return result;
 }
@@ -212,7 +236,7 @@ export function renderMine(box, data) {
       tile.append(icon, el('span', c.name));
       if (picks.has(c.key)) {
         const r = judge(data, c.key, picks.get(c.key));
-        if (r.agree != null) tile.append(el('b', `${r.agree}/${r.models}`, c.key === just ? 'tile-stamp fresh' : 'tile-stamp'));
+        tile.append(el('b', r.points == null ? '순위 밖' : `${r.points}점`, c.key === just ? 'tile-stamp fresh' : 'tile-stamp'));
       }
       tile.setAttribute('aria-pressed', picks.has(c.key));
       tile.setAttribute('aria-expanded', open === c.key);
@@ -227,7 +251,7 @@ export function renderMine(box, data) {
     const after = score(rowsOf(picks));
     const r = judge(data, key, id);
     const diff = before == null || after == null ? '' : after === before ? ' · 점수 그대로' : ` · ${after > before ? '+' : ''}${after - before}점`;
-    change = `${r.name}: ${r.agree == null ? '자료 없음' : `AI ${r.models}개 중 ${r.agree}개`}${diff}`;
+    change = `${r.name}: ${r.points == null ? '순위 밖이라 점수에서 뺐어요' : `${r.points}점${diff}`}`;
     open = null;
     remember();
     draw();
@@ -251,24 +275,33 @@ export function renderMine(box, data) {
   function row(r) {
     const item = el('li', '', 'owned');
     item.dataset.key = r.key;
-    const low = r.agree != null && r.agree <= r.models / 2;
+    const low = r.points != null && r.points < 50;
     const remove = button('×', 'remove', () => { picks.delete(r.key); just = null; change = ''; remember(); draw(); });
     remove.setAttribute('aria-label', `${r.category} 빼기`);
     const head = el('p', '', 'owned-head');
     head.append(el('small', r.category), r.slug && !data.demo ? outLink(r.name, genrankUrl('e', r.slug)) : el('b', r.name), remove);
     const dots = r.agree == null ? '' : `${'●'.repeat(r.agree)}${'○'.repeat(Math.max(0, r.models - r.agree))} `;
+    const often = r.agree == null ? '' : `${dots}AI ${r.models}개 중 ${r.agree}개가 자주 추천`;
     item.append(
       head,
-      el('p', r.agree == null ? '추천 자료 없음' : `${dots}AI ${r.models}개 중 ${r.agree}개가 자주 추천`, low ? 'stamped low' : 'stamped'),
-      el('p', r.move, 'move'),
+      el('p', r.points == null ? '순위 밖 · 점수에서 뺐어요' : `${r.points}점`, low ? 'stamped low' : 'stamped'),
+      el('p', [r.move, often].filter(Boolean).join(' · '), 'move'),
     );
+    if (r.question) {
+      const q = r.question;
+      const text = `“${q.text}” 질문에서는 AI ${q.models}개 중 ${q.count}개가 꼽았어요`;
+      const line = el('p', '', 'asked');
+      line.append(data.demo || !q.slug ? el('span', text) : outLink(text, genrankUrl('q', q.slug)));
+      item.append(line);
+    }
     if (r.better) {
       const tip = el('div', '', 'better');
       const line = el('p', 'AI는 이걸 더 많이 꼽아요: ');
-      line.append(data.demo ? el('b', r.better.name) : outLink(r.better.name, genrankUrl('e', r.better.slug)), ` (${r.models}개 중 ${r.better.agree}개)`);
+      line.append(data.demo ? el('b', r.better.name) : outLink(r.better.name, genrankUrl('e', r.better.slug)), ` (${r.better.points}점)`);
       tip.append(line);
       const after = swapped(rowsOf(picks), r.key);
-      if (after != null) tip.append(el('p', `이걸로 바꾸면 내 점수는 ${score(rowsOf(picks))}점 → ${after}점`, 'what-if'));
+      const now = score(rowsOf(picks));
+      if (after != null && now != null) tip.append(el('p', `이걸로 바꾸면 내 점수는 ${now}점 → ${after}점`, 'what-if'));
       const links = priceLinks(r.key, r.better.name);
       if (links.length) tip.append(linkList(links));
       item.append(tip);
@@ -306,10 +339,10 @@ export function renderMine(box, data) {
     receipt.append(
       el('h2', '내 물건 AI 영수증'),
       el('p', `${rows.length}개 · ${measured()}`, 'meta'),
-      el('p', points == null ? '자료 없음' : `${points}점`, 'points'),
+      el('p', points == null ? '채점 불가' : `${points}점`, 'points'),
       el('p', points == null ? '' : title(points), 'headline'),
       el('p', data.demo ? '' : `이번 주 내 물건: 순위가 오른 것 ${up}개, 내린 것 ${down}개`, 'weekly'),
-      el('p', '점수는 내 물건을 자주 추천한 AI의 비율을 평균한 이 앱의 계산이에요. 좋고 나쁨의 판정은 아니에요.', 'meta'),
+      el('p', '순위 점수 70%, AI가 자주 추천한 비율 30%로 매긴 이 앱의 계산이에요. 순위 밖은 빼고 평균해요. 좋고 나쁨의 판정은 아니에요.', 'meta'),
       list,
       el('p', WARNING, 'warning'),
     );
@@ -345,7 +378,8 @@ export function renderMine(box, data) {
     const list = el('ul');
     list.append(...theirs.map((t) => {
       const me = mine.find((m) => m.key === t.key);
-      const text = `${t.category}: 친구 ${t.name} (${t.agree ?? '-'}/${t.models})${me ? ` · 나 ${me.name} (${me.agree ?? '-'}/${me.models})` : ''}`;
+      const shown = (r) => (r.points == null ? '순위 밖' : `${r.points}점`);
+      const text = `${t.category}: 친구 ${t.name} (${shown(t)})${me ? ` · 나 ${me.name} (${shown(me)})` : ''}`;
       const li = el('li');
       li.append(data.demo ? el('span', text) : outLink(text, genrankUrl('c', t.key)));
       return li;

@@ -387,3 +387,5 @@ a.note { text-decoration: none; }
   .tile-stamp.fresh { animation: stamp 0.35s cubic-bezier(.2, 1.6, .4, 1) both; }
   @keyframes stamp { from { scale: 3; opacity: 0; } to { scale: 1; opacity: 1; } }
 }
+.owned .asked { margin: 4px 0; font-size: 13px; }
+.owned .asked a { color: #8a2314; }
