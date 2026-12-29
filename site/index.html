@@ -7,119 +7,37 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>내 물건, AI도 추천할까? 눌러서 바로 채점 — AI 추천 영수증</title>
-  <meta name="description" content="바꿀까 말까 할 때, 지금 쓰는 물건을 눌러 보세요. AI 6개가 그것도 추천하는지 100점 만점으로 채점하고 친구와 겨룰 수 있어요.">
-  <meta property="og:title" content="내 물건, AI도 추천할까?">
-  <meta property="og:description" content="지금 쓰는 물건을 누르면 AI 픽 점수가 나와요. 너는 몇 점?">
-  <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og.png">
-  <link rel="icon" href="data:,">
+  <title>자취·새 학기·첫 캠핑, 상황별 장바구니 — AI 추천 영수증</title>
+  <meta name="description" content="상황만 고르면 살 것 목록이 나와요. AI 6개에게 실제로 물은 질문에서 가장 많이 꼽힌 것을 담고, 가격을 찾아보고, 산 것을 체크해요.">
+  <meta property="og:title" content="상황만 고르면 살 것 목록이 나와요">
+  <meta property="og:description" content="자취 시작, 새 학기, 부모님 선물, 첫 캠핑. AI 6개가 꼽은 것으로 장바구니를 만들어요.">
+  <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og/main.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1c1b19">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <h1><button type="button" id="home">AI 추천 <span>영수증</span></button></h1>
-      <nav class="tabs" aria-label="방식 고르기">
-        <button type="button" id="tab-mine" aria-pressed="true">내 물건</button>
-        <button type="button" id="tab-check" aria-pressed="false">답변 검사</button>
-        <button type="button" id="tab-play" aria-pressed="false">퀴즈</button>
-        <button type="button" id="tab-browse" aria-pressed="false">찾기</button>
-      </nav>
-    </div>
-  </header>
+  <header class="top"><div class="wrap"><h1><a href="./">AI 추천 <span>영수증</span></a></h1></div></header>
 
   <main class="wrap">
-    <p id="demo-banner" class="banner" hidden></p>
+    <section id="intro">
+      <h2 class="hero">상황만 고르면<br><em>살 것 목록</em>이 나와요</h2>
+      <p class="lead">첫 자취, 새 학기를 앞두고 뭐부터 살지 막막할 때. AI 6개에게 물어 담고, 다 살 때까지 챙겨 드려요.</p>
+    </section>
 
-    <p id="status" class="banner" role="status">순위 데이터를 불러오는 중이에요…</p>
+    <p id="demo-banner" class="banner" hidden></p>
+    <p id="status" class="banner" role="status">장바구니 재료를 불러오는 중이에요…</p>
     <p id="stale" class="banner" hidden></p>
     <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
 
-    <div id="mine">
-      <h2 class="hero">내 물건,<br><em>AI도 추천할까?</em></h2>
-      <p class="lead">바꿀까 말까 할 때, 지금 쓰는 것을 눌러 AI 6개의 추천과 겨뤄 보세요.</p>
-      <section id="things" aria-live="polite"></section>
-      <!--mine-->
-    </div>
-
-    <div id="play" hidden>
-      <h2 class="hero">AI가 제일 많이<br><em>추천한 건?</em></h2>
-      <p class="lead">AI 6개에게 "뭐 사면 좋아?" 하고 물었어요.<br>가장 많이 나온 답을 맞혀 보세요.</p>
-      <section id="quiz" class="quiz" aria-live="polite" hidden></section>
-      <section id="findings" class="findings" hidden><!--findings--></section>
-    </div>
-
-    <div id="check" hidden>
-    <section class="compose">
-      <h2 class="hero">AI 추천,<br><em>그대로 사도 될까?</em></h2>
-      <p class="lead">챗GPT 같은 AI가 해준 추천을 붙여넣어 보세요. AI들이 잘 안 꼽는 곳과 빠뜨린 1등을 <strong class="red">빨간색</strong>으로 표시해 드려요.</p>
-      <ol class="steps"><li>AI의 추천 답 복사</li><li>아래에 붙여넣기</li><li>빨간 표시 확인</li></ol>
-      <label for="answer" class="sr">AI가 해준 추천 답변</label>
-      <textarea id="answer" rows="7" spellcheck="false" autocomplete="off"
-                placeholder="예) 챗GPT에게 &quot;캐리어 추천해줘&quot; 하고 받은 답을 여기에 붙여넣기"></textarea>
-      <div class="row">
-        <button type="button" id="paste" class="go" hidden>붙여넣고 검사하기</button>
-        <button type="button" id="example" class="plain">준비된 답으로 해보기</button>
-        <button type="button" id="clear" class="plain">지우기</button>
-      </div>
-      <p class="hint">붙여넣은 글은 이 브라우저 안에서만 분석하고, 전송하거나 저장하지 않아요. 순위는 AI 6개의 주간 데이터예요.</p>
-    </section>
-    <section id="sample" class="sample"><!--sample--></section>
-    <section id="unsupported" hidden>
-      <h2>아직 다루지 않는 분야예요</h2>
-      <p>지금 지원하는 분야</p>
-      <ul id="category-list" class="chips"></ul>
-    </section>
-    </div>
-
-    <section id="browse" hidden>
-      <input id="search" type="search" autocomplete="off" aria-label="무엇을 찾으세요?"
-             placeholder="무엇을 찾으세요? 예: 무선 이어폰">
-      <p class="hint">"가성비", "학생용"처럼 쓰면 비슷한 AI 질문의 답을 찾아드려요.</p>
-      <h2 id="cats-title">분야별 AI 추천 1위</h2>
-      <ul id="cats" class="tiles"></ul>
-      <p id="no-category" hidden>아직 다루지 않는 분야예요.</p>
-      <div class="list">
-        <h2 id="cards-title"></h2>
-        <div id="measured" class="measured" hidden></div>
-        <div id="questions" class="questions" hidden></div>
-        <div id="toolbar" class="toolbar" hidden>
-          <button type="button" data-sort="rank" aria-pressed="true">AI 추천순</button>
-          <button type="button" data-sort="agree" aria-pressed="false">AI 동의순</button>
-          <button type="button" data-sort="rise" aria-pressed="false">순위 상승순</button>
-        </div>
-        <div id="analysis" class="analysis" hidden></div>
-        <div id="compare" class="compare" hidden></div>
-        <ul id="cards" class="cards"></ul>
-        <button type="button" id="more" class="plain" hidden>더 보기</button>
-        <button type="button" id="use" class="ask use">이걸로 찾아보기</button>
-      </div>
-    </section>
-
-    <section id="result" aria-live="polite" hidden>
-      <div id="proof"></div>
-      <button type="button" id="ask" class="ask">AI에게 다시 물어볼 질문 복사</button>
-      <p id="copied" class="hint" role="status"></p>
-      <article id="receipt" class="receipt"></article>
-      <div class="actions">
-        <button type="button" id="share" hidden>친구에게 보내기</button>
-        <button type="button" id="save">이미지로 저장</button>
-      </div>
-      <div id="prices"></div>
-    </section>
-
-    <section id="found" hidden>
-      <h2>잘못 알아본 게 있으면 고치세요</h2>
-      <label for="category">분야</label>
-      <select id="category"></select>
-      <ul id="chips" class="chips"></ul>
-      <label for="add">빠뜨린 브랜드 직접 추가</label>
-      <select id="add"></select>
-    </section>
+    <div id="app"></div>
+    <section id="list" class="week"><!--carts--></section>
 
     <!--categories-->
     <footer>
-      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 합계와 판정은 이 앱의 계산이에요.</p>
+      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 장바구니 구성과 합계는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.</p>
     </footer>
   </main>
   <script type="module" src="app.js"></script>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPages, ogImage, stamp, sampleHtml } from '../scripts/pages.mjs';
+import { buildPages, ogImage, iconImage, stamp } from '../scripts/pages.mjs';
 
 const data = {
   weekStart: '2026-12-27',
@@ -20,31 +20,30 @@ test('분야·브랜드·질문 페이지에 내용, 출처, GenRank 링크가 �
   assert.match(page, /출처: <a href="https:\/\/www\.genrank\.com\/ko-kr"/);
   assert.match(page, /genrank\.com\/ko-kr\/c\/products-coffee/);
   assert.match(page, /2026-12-27 주 측정/);
+  assert.match(page, /href="\.\.\/\.\.\/"/);
   assert.ok(!page.includes('<b>모카'));
-});
-
-test('첫 화면의 결과 예시는 빠진 1등을 근거 링크, 측정 주와 함께 보여 준다', () => {
-  const brand = (id, rank, agree) => ({ id, rank, previousRank: rank, agree });
-  const html = sampleHtml({
-    weekStart: '2026-12-27',
-    rules: { rankMove: 3 },
-    brands: { x: { name: '가나', slug: 'gana' }, y: { name: '다라', slug: 'dara' }, z: { name: '마바', slug: 'maba' } },
-    categories: [{ key: 'products-coffee', name: '커피', models: 6, brands: [brand('x', 1, 6), brand('y', 2, 5), brand('z', 3, 1)] }],
-  });
-  assert.match(html, /빠졌어요! 1등은 가나/);
-  assert.match(html, /genrank\.com\/ko-kr\/e\/gana/);
-  assert.match(html, /2026-12-27 주 측정/);
-  assert.match(html, /답 글만 보여 드리려고 미리 써 두었어요/);
-  assert.equal(sampleHtml({ demo: true }), '');
 });
 
 test('공유 그림은 PNG다', () => {
   assert.equal(ogImage().subarray(1, 4).toString(), 'PNG');
+  assert.equal(iconImage(192).readUInt32BE(16), 192);
 });
 
 test('배포할 때 코드와 스타일 주소에 버전을 붙인다', () => {
   assert.equal(stamp('<script type="module" src="app.js"></script><link href="../../style.css">', 'ab12'),
     '<script type="module" src="app.js?v=ab12"></script><link href="../../style.css?v=ab12">');
-  assert.equal(stamp("import { a } from './quiz.js';", 'ab12'), "import { a } from './quiz.js?v=ab12';");
+  assert.equal(stamp("import { a } from './cart.js';", 'ab12'), "import { a } from './cart.js?v=ab12';");
   assert.equal(stamp('<a href="https://x.example/a.js">', 'ab12'), '<a href="https://x.example/a.js">');
+});
+
+test('상황 장바구니는 주소, 설명, 공유 그림이 따로 있다', () => {
+  const q = (text) => ({ slug: 'q1', text, models: 6, picks: [{ id: 'a', name: '모카', count: 4 }], sites: [] });
+  const files = buildPages({
+    ...data,
+    categories: [{ key: 'products-home-appliances-small', name: '주방', models: 6, brands: data.categories[0].brands, questions: [q('1인 가구용'), q('IH 압력밥솥')] }],
+  }, 'https://x.example/');
+  const page = files.get('s/home/index.html');
+  assert.match(page, /<title>자취 시작 장바구니: 살 것 3가지/);
+  assert.match(page, /og:image" content="https:\/\/x\.example\/og\/home\.png"/);
+  assert.match(page, /href="\.\.\/\.\.\/#s=home"/);
 });
