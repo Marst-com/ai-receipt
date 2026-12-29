@@ -7,39 +7,96 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>살까 말까 재판: AI 6개가 배심원, 판사는 당신</title>
-  <meta name="description" content="두 물건 사이에서 못 고를 때 여는 재판. 내 쓰임새를 고르면 AI 6개의 추천 표를 다시 세고, 값 차이를 따져 판결하면 가격 확인 링크가 나와요.">
-  <meta property="og:title" content="살까 말까 재판: AI 6개가 배심원, 판사는 당신">
-  <meta property="og:description" content="두 후보를 법정에 세우고, 판결문을 친구에게 보내 의견을 물어보세요.">
+  <title>한 편만 더: 이 드라마 시작하면 오늘 몇 시에 잘까</title>
+  <meta name="description" content="AI가 추천한 드라마와 애니를 오늘 밤 몇 편 보면 몇 시에 끝나는지, 며칠이면 다 보는지 실제 회차 길이로 알려 드려요.">
+  <meta property="og:title" content="한 편만 더 보면, 오늘 몇 시에 잘까?">
+  <meta property="og:description" content="AI가 추천한 드라마를 실제 회차 길이로 재 봤어요. 창문을 하나씩 켜 보세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marst-com.github.io/ai-receipt/">
   <meta property="og:image" content="https://marst-com.github.io/ai-receipt/og/main.png">
-  <meta name="theme-color" content="#171310">
+  <meta name="theme-color" content="#1c211f">
+  <link rel="canonical" href="https://marst-com.github.io/ai-receipt/">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header class="top"><a href="./">살까 말까 <b>재판</b></a></header>
-
+<body data-sky="night">
   <main class="wrap">
-    <section id="intro">
-      <h1>배심원은 AI 6개,<br><em>판사는 당신.</em></h1>
-      <p class="lead">두 물건 사이에서 결제를 못 하고 있나요? 이름 두 개를 적으면 내 쓰임새별 AI 추천 표와 값 차이가 나오고, 당신이 선고합니다.</p>
-      <p class="finding" id="finding"><!--stats--></p>
+    <p class="brand">한 편만 더</p>
+    <h1>이 드라마 시작하면,<br>오늘 몇 시에 잘까?</h1>
+
+    <p id="status" class="notice" role="status">AI가 추천한 드라마의 회차 길이를 가져오는 중이에요…</p>
+    <p id="stale" class="notice" hidden></p>
+    <button type="button" id="retry" class="line" hidden>다시 불러오기</button>
+
+    <div id="app" hidden>
+      <section id="last" class="last" hidden></section>
+
+      <section class="scene" aria-label="오늘 밤">
+        <button type="button" id="other" class="now-showing"><b id="title"></b><span>바꾸기</span></button>
+        <p id="reason" class="reason"></p>
+        <div aria-live="polite">
+          <p id="until" class="until"></p>
+          <p id="end" class="end"></p>
+          <p id="left" class="left"></p>
+        </div>
+        <div class="street">
+          <div id="town" class="town" aria-hidden="true"></div>
+          <div id="windows" class="windows" role="group" aria-label="회차"></div>
+        </div>
+        <div class="press">
+          <button type="button" id="less" aria-label="한 편 빼기">−</button>
+          <button type="button" id="more">한 편 더</button>
+        </div>
+        <div class="times">
+          <label>시작 <input type="time" id="start"></label>
+          <label>일어날 시각 <input type="time" id="wake"></label>
+        </div>
+        <button type="button" id="promise" class="line"></button>
+        <p id="note" class="fine" role="status"></p>
+      </section>
+
+      <section class="paper">
+        <p id="fact" class="fact"><!--fact--></p>
+      </section>
+
+      <section class="paper">
+        <p id="length" class="big"></p>
+        <div id="seasons" class="chips"></div>
+        <div class="step"><button type="button" id="from-less" aria-label="앞 회차부터">−</button><p id="from"></p><button type="button" id="from-more" aria-label="다음 회차부터">+</button></div>
+        <div class="step"><button type="button" id="cut-less" aria-label="5분 줄이기">−</button><p id="cut"></p><button type="button" id="cut-more" aria-label="5분 늘리기">+</button></div>
+        <p id="cut-note" class="fine"></p>
+
+        <h2>다 보는 날</h2>
+        <div class="step"><button type="button" id="pace-less" aria-label="하루 한 편 덜">−</button><p id="pace"></p><button type="button" id="pace-more" aria-label="하루 한 편 더">+</button></div>
+        <p id="finish" class="finish"></p>
+        <p id="finish-note"></p>
+        <button type="button" id="share" class="solid">같이 볼 사람에게 보내기</button>
+        <p id="share-note" class="fine" role="status"></p>
+        <a id="watch" class="line" target="_blank" rel="noopener">어디서 볼 수 있는지 찾기</a>
+
+        <h2>AI가 이 작품을 꺼낸 질문</h2>
+        <ul id="why" class="why"></ul>
+        <p id="links" class="fine"></p>
+      </section>
+
+      <section id="picker" class="paper">
+        <h2>다른 작품 고르기</h2>
+        <input type="search" id="search" placeholder="제목으로 찾기" aria-label="작품 제목으로 찾기">
+        <div id="questions" class="chips" role="group" aria-label="AI에게 물은 질문"></div>
+        <div id="filters" class="chips" role="group" aria-label="길이"></div>
+        <ul id="results" class="results"></ul>
+        <button type="button" id="all" class="line">전부 보기</button>
+      </section>
+    </div>
+
+    <section class="paper">
+      <div id="list" class="all"><!--list--></div>
+      <footer>
+        <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 회차 길이: <a href="https://www.tvmaze.com">TVmaze</a>(CC BY-SA) · 제목 연결: 위키데이터. 시각과 날짜는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.</p>
+      </footer>
     </section>
-
-    <p id="demo-banner" class="banner" hidden></p>
-    <p id="status" class="banner" role="status">사건 기록을 가져오는 중이에요…</p>
-    <p id="stale" class="banner" hidden></p>
-    <button type="button" id="retry" class="plain" hidden>다시 불러오기</button>
-
-    <div id="app"><!--flips--></div>
-    <section id="list" class="all-cases"><!--cases--></section>
-
-    <!--categories-->
-    <footer>
-      <p>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> · 표는 그 후보를 추천한 AI 수이고, 사건 구성과 집계는 이 앱의 계산이에요. AI끼리 동의해도 사실이 아닐 수 있어요. 결제 전에 공식 정보를 확인하세요.</p>
-    </footer>
   </main>
   <script type="module" src="app.js"></script>
 </body>

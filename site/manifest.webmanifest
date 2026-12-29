@@ -1,12 +1,12 @@
 {
-  "name": "살까 말까 재판",
-  "short_name": "재판",
+  "name": "한 편만 더",
+  "short_name": "한 편만 더",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#171310",
-  "theme_color": "#171310",
+  "background_color": "#1c211f",
+  "theme_color": "#1c211f",
   "icons": [
     {
       "src": "icon-192.png",

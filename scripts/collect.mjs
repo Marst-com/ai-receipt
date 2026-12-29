@@ -1,13 +1,14 @@
-// GenRank API에서 화면에 필요한 값만 모아 site/data/data.json을 만든다.
-// 원본 응답은 디스크에 쓰지 않는다. API 키는 환경 변수로만 받고 출력하지 않는다.
+// GenRank API에서 "AI가 추천한 드라마"를 받고, 회차 길이를 붙여 site/data/data.json을 만든다.
+// 답 원문은 길이를 말했는지 세는 데만 쓰고 저장하지 않는다. API 키는 환경 변수로만 받고 출력하지 않는다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { addAnalyses } from './ai.mjs';
-import { collectQuestions, PER_CATEGORY } from './questions.mjs';
-import { summarizeAgreement, summarizeSources, summarizeProfile, aliasList } from './summarize.mjs';
+import { createShows, readTitle } from './shows.mjs';
 
 const BASE = 'https://www.genrank.com/api/v2';
 const GAP_MS = 2500; // 분당 24번 (대회 키 한도 30)
+const PER_CATEGORY = 12;
+const BATCH = 10;
+const MIN_SHOWS = 20; // 이보다 적게 이어지면 연결이 깨진 것이니 지난 자료를 그대로 둔다.
 const root = new URL('../', import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,129 +22,129 @@ export function createClient(key, { fetchImpl = fetch, wait = sleep, gap = GAP_M
       if (calls > 0) await wait(gap);
       calls++;
       const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${key}` } });
-      const header = (name) => res.headers.get(name);
-      if (header('x-quota-remaining') !== null) {
-        quota = {
-          perMinute: Number(header('x-ratelimit-limit')),
-          perDay: Number(header('x-quota-limit')),
-          remaining: Number(header('x-quota-remaining')),
-        };
-      }
+      const remaining = res.headers.get('x-quota-remaining');
+      if (remaining !== null) quota = Number(remaining);
       if (res.ok) return res.json();
       const body = await res.json().catch(() => ({}));
       // 하루·월 한도를 다 쓴 경우에는 기다리지 않고 멈춘다.
-      const retriable =
-        (res.status === 429 && body.code !== 'QUOTA_EXCEEDED') || res.status === 503;
-      if (!retriable || attempt >= 4) {
-        throw new Error(`${path} 실패: ${res.status} ${body.code ?? ''}`.trim());
-      }
+      const retriable = (res.status === 429 && body.code !== 'QUOTA_EXCEEDED') || res.status === 503;
+      if (!retriable || attempt >= 4) throw new Error(`${path} 실패: ${res.status} ${body.code ?? ''}`.trim());
       await wait((Number(res.headers.get('retry-after')) || 60) * 1000);
     }
   }
   return { get, get calls() { return calls; }, get quota() { return quota; } };
 }
 
-// 하루 한도에서 빠지는 최대 횟수: 순위·행렬·질문 목록 + 브랜드 상세 + 질문 결과(질문마다 1번)
-export const quotaNeed = (config) => config.categories.length * (3 + config.topBrands + PER_CATEGORY);
+const demand = (q) => (q.signals?.naver_pc ?? 0) + (q.signals?.naver_mobile ?? 0) + (q.signals?.google ?? 0);
 
-export async function collect(client, config, log = console.log) {
-  const categories = [];
-  const brands = {};
+// 답이 몇 부작인지, 다 보는 데 몇 시간인지 말했는가.
+export const tellsLength = (text) => /\d+\s*부작|총\s*\d+\s*(부|화|회|편|개?\s*에피소드|시간)|\d+\s*(화|회|에피소드)\s*(완결|분량|구성|짜리)|(전체|다 보는 데|정주행)[^.\n]{0,15}\d+\s*시간/.test(text ?? '');
 
-  for (const key of config.categories) {
-    const id = encodeURIComponent(key);
-    const ranking = await client.get(`/categories/${id}/rankings`, { limit: config.topBrands });
-    const matrix = await client.get(`/categories/${id}/matrix`, { limit: config.topBrands });
-    const { models, agreement, rates } = summarizeAgreement(matrix, config.mentionThreshold);
-
-    const entries = [];
-    for (const item of ranking.rankings) {
-      if (!brands[item.id]) {
-        const { entity, sources } = await client.get(`/entities/${encodeURIComponent(item.id)}/overview`);
-        brands[item.id] = {
-          name: item.name,
-          ...(entity.slug && { slug: entity.slug }),
-          aliases: aliasList(item.name, entity.aliases, config, item.id),
-          ...summarizeSources(sources, entity.website),
-          ...summarizeProfile(entity),
-        };
-      }
-      entries.push({
-        id: item.id,
-        rank: item.rank,
-        previousRank: item.previous_rank ?? null,
-        agree: agreement.get(item.id) ?? null,
-      });
-    }
-    const name = ranking.category.name_ko ?? key;
-    // 질문 수집이 실패해도 순위는 배포한다.
-    const questions = await collectQuestions(client, key).catch((error) => {
-      log(`질문 수집 실패(${key}): ${error.message}`);
-      return [];
-    });
-    categories.push({ key, name, models, brands: entries, questions });
-
-    const majority = entries.filter((e) => e.agree !== null && e.agree > models / 2).length;
-    const over = rates.filter((r) => r >= config.mentionThreshold).length;
-    log(`${name}: 브랜드 ${entries.length}, 모델 ${models}, 과반 추천 ${majority}, ` +
-      `기준 이상 칸 ${over}/${rates.length}, 질문 ${questions.length}`);
+export async function readQuestions(client, key) {
+  const list = await client.get(`/categories/${encodeURIComponent(key)}/questions`, { limit: 100 });
+  const chosen = (list.questions ?? []).filter((q) => q.status === 'active').sort((a, b) => demand(b) - demand(a)).slice(0, PER_CATEGORY);
+  const results = [];
+  for (let i = 0; i < chosen.length; i += BATCH) {
+    const page = await client.get('/questions/results', { slugs: chosen.slice(i, i + BATCH).map((q) => q.slug).join(',') });
+    results.push(...(page.results ?? []));
   }
+  const bySlug = new Map(results.map((r) => [r.question.slug, r]));
+  const questions = chosen.flatMap((q) => {
+    const result = bySlug.get(q.slug);
+    const answers = (result?.responses ?? []).filter((r) => r.status === 'ok');
+    if (!answers.length) return [];
+    return [{
+      slug: q.slug, text: q.text, models: answers.length,
+      told: answers.filter((r) => tellsLength(r.response_text)).length,
+      answers: answers.map((r) => (r.entities ?? []).map(({ id, name, slug }) => ({ id, name, slug }))),
+      week: result.week_start ?? null,
+    }];
+  });
+  return { name: list.category?.name_ko ?? key, questions };
+}
 
-  return {
-    demo: false,
-    weekStart: null,
-    collectedAt: new Date().toISOString(),
-    rules: { mentionThreshold: config.mentionThreshold, rankMove: config.rankMove },
-    categories,
-    brands,
-  };
+const hangul = (text) => /[가-힣]/.test(text ?? '');
+
+// 같은 작품이 여러 이름으로 나와도 답 하나에서는 한 번만 센다.
+export function assemble(categories, matches) {
+  const shows = {};
+  const unknown = new Set();
+  const out = categories.map(({ key, name, questions }) => ({
+    key, name,
+    questions: questions.map(({ slug, text, models, told, answers }) => {
+      const picks = new Map();
+      for (const answer of answers) {
+        const seen = new Set();
+        for (const entity of answer) {
+          const found = matches.get(`${key}|${entity.name}`);
+          if (!found) { unknown.add(entity.name); continue; }
+          const show = shows[found.id] ??= { ...found, names: {} };
+          const label = show.names[entity.name] ??= { count: 0, slug: entity.slug };
+          label.count++;
+          if (!seen.has(found.id)) picks.set(found.id, (picks.get(found.id) ?? 0) + 1);
+          seen.add(found.id);
+        }
+      }
+      return { slug, text, models, told, picks: [...picks].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count) };
+    }).filter((q) => q.picks.length),
+  })).filter((c) => c.questions.length);
+  for (const show of Object.values(shows)) {
+    const names = Object.entries(show.names).sort((a, b) => b[1].count - a[1].count);
+    const best = names.find(([n]) => hangul(n)) ?? names[0];
+    show.name = hangul(best[0]) || !show.ko ? readTitle(best[0]).titles[0] ?? best[0] : show.ko;
+    show.slug = (names.find(([, v]) => v.slug) ?? names[0])[1].slug ?? null;
+    show.also = [...new Set([show.title, ...names.map(([n]) => n)])].filter((n) => n !== show.name);
+    delete show.names;
+    delete show.ko;
+    delete show.title;
+  }
+  return { categories: out, shows, unknown: unknown.size };
+}
+
+export async function collect(client, shows, config, log = console.log) {
+  const raw = [];
+  let failure = null;
+  for (const rule of config.categories) {
+    try {
+      raw.push({ key: rule.key, rule, ...(await readQuestions(client, rule.key)) });
+    } catch (error) {
+      failure = error; // 한 분야가 실패해도 나머지는 배포한다.
+      log(`${rule.key} 수집 실패: ${error.message}`);
+      if (/QUOTA_EXCEEDED|401|403/.test(error.message)) break;
+    }
+  }
+  if (!raw.length) throw failure ?? new Error('받은 질문이 없습니다.');
+  const matches = new Map();
+  for (const { key, rule, questions } of raw) {
+    const names = [...new Set(questions.flatMap((q) => q.answers.flat().map((e) => e.name)))];
+    const found = await shows.match(names.map((name) => ({ name, rule })));
+    for (const [name, show] of found) matches.set(`${key}|${name}`, show);
+    log(`${key}: 질문 ${questions.length}, 이름 ${names.length}, 길이를 찾은 이름 ${found.size}`);
+  }
+  const weeks = raw.flatMap((c) => c.questions.map((q) => q.week)).filter(Boolean).sort();
+  return { demo: false, weekStart: weeks.at(-1) ?? null, collectedAt: new Date().toISOString(), ...assemble(raw, matches) };
 }
 
 async function main() {
   const key = process.env.GENRANK_API_KEY;
-  const config = JSON.parse(await readFile(new URL('config.json', root), 'utf8'));
-
+  if (!key) {
+    console.log('API 키가 없어 수집을 건너뜁니다. 화면은 예시 데이터를 씁니다.');
+    return;
+  }
   if (process.argv.includes('--list')) {
-    if (!key) throw new Error('GENRANK_API_KEY 환경 변수가 필요합니다.');
     const { categories } = await createClient(key).get('/categories');
-    const lines = categories.map(
-      (c) => `${c.key}\t${c.name_ko}\t브랜드 ${c.brands}\t단계 ${c.level}\t상위 ${c.parent_key ?? '-'}`,
-    );
-    await writeFile(new URL('categories.tsv', root), `${lines.join('\n')}\n`);
-    console.log(`분야 ${lines.length}개를 categories.tsv에 저장했습니다.`);
+    await writeFile(new URL('categories.tsv', root), `${categories.map((c) => `${c.key}\t${c.name_ko}\t브랜드 ${c.brands}`).join('\n')}\n`);
+    console.log(`분야 ${categories.length}개를 categories.tsv에 저장했습니다.`);
     return;
   }
-  if (!key || config.categories.length === 0) {
-    console.log('API 키나 분야 설정이 없어 수집을 건너뜁니다. 화면은 예시 데이터를 씁니다.');
-    return;
-  }
-
+  const config = JSON.parse(await readFile(new URL('config.json', root), 'utf8'));
   const client = createClient(key);
-  let weekStart = null;
-  const spy = {
-    get: async (...args) => {
-      const json = await client.get(...args);
-      if (client.calls === 1 && client.quota) {
-        const need = quotaNeed(config);
-        const { perMinute, perDay, remaining } = client.quota;
-        console.log(`키 한도: 분당 ${perMinute}, 하루 ${perDay}, 오늘 남은 ${remaining} / 필요 최대 ${need}`);
-        if (remaining < need) throw new Error('오늘 남은 호출이 부족해서 멈췄습니다.');
-      }
-      weekStart ??= json.meta?.week_start ?? null;
-      return json;
-    },
-  };
-  const data = await collect(spy, config);
-  data.weekStart = weekStart;
-  if (process.env.GEMINI_API_KEY) {
-    await addAnalyses(data, { key: process.env.GEMINI_API_KEY, model: config.aiModel });
-  } else {
-    console.log('GEMINI_API_KEY가 없어 AI 분석은 건너뜁니다.');
-  }
-
+  const data = await collect(client, createShows(), config);
+  const count = Object.keys(data.shows).length;
+  if (count < MIN_SHOWS) throw new Error(`길이를 찾은 작품이 ${count}편뿐이라 저장하지 않았습니다.`);
   await mkdir(new URL('site/data/', root), { recursive: true });
   await writeFile(new URL('site/data/data.json', root), JSON.stringify(data));
-  console.log(`완료: 분야 ${data.categories.length}, 브랜드 ${Object.keys(data.brands).length}, 호출 ${client.calls}번`);
+  console.log(`완료: 분야 ${data.categories.length}, 작품 ${count}편, 길이를 못 찾은 이름 ${data.unknown}개, GenRank 호출 ${client.calls}번, 오늘 남은 한도 ${client.quota ?? '모름'}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

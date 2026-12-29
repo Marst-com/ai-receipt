@@ -34,22 +34,21 @@ jobs:
         id: cache
         with:
           path: site/data/data.json
-          key: data-${{ github.run_id }}
-          restore-keys: data-
+          key: shows-${{ github.run_id }}
+          restore-keys: shows-
 
       - name: Collect
         id: collect
         if: github.event_name != 'push' || steps.cache.outputs.cache-matched-key == ''
         env:
           GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/collect.mjs
 
       - uses: actions/cache/save@v4
         if: steps.collect.outcome == 'success' && hashFiles('site/data/data.json') != ''
         with:
           path: site/data/data.json
-          key: data-${{ github.run_id }}
+          key: shows-${{ github.run_id }}
 
       - run: node scripts/pages.mjs
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collect, createClient, quotaNeed } from '../scripts/collect.mjs';
-import { summarizeSources, aliasList } from '../scripts/summarize.mjs';
+import { assemble, collect, createClient, tellsLength } from '../scripts/collect.mjs';
+import { allowed, createShows, readTitle, seasonsOf } from '../scripts/shows.mjs';
 
 const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -27,61 +27,74 @@ test('하루 한도를 다 쓰면 바로 멈춘다', async () => {
   assert.equal(client.calls, 1);
 });
 
-test('응답에서 필요한 값만 남긴다', async () => {
-  const replies = {
-    rankings: {
-      category: { name_ko: '커피' },
-      rankings: [{ id: 'e1', name: '모카랩', rank: 1, previous_rank: null, score: 9 }],
-    },
-    matrix: {
-      surfaces: [
-        { model_id: 'm1', role: 'scored' },
-        { model_id: 'm2', role: 'scored' },
-        { model_id: 'm3', role: 'observed' },
-      ],
-      rows: [{ id: 'e1', cells: [
-        { model_id: 'm1', trials: 10, mentions: 2 },
-        { model_id: 'm2', trials: 10, mentions: 1 },
-        { model_id: 'm3', trials: 10, mentions: 9 },
-      ] }],
-    },
-    overview: {
-      entity: { aliases: ['MochaLab'], website: 'https://www.mochalab.example', description: ' 원두를  볶는 곳 ' },
-      sources: [
-        { domain: 'shop.mochalab.example', type: 'shopping', answers: 1 },
-        { domain: 'news.example', type: 'media', answers: 3 },
-      ],
-    },
+test('제목에서 괄호와 시즌 표시를 떼고 연도를 읽는다', () => {
+  assert.deepEqual(readTitle('괴물 (2021년 드라마)'), { titles: ['괴물'], year: 2021 });
+  assert.deepEqual(readTitle('약사의 혼잣말 3기').titles, ['약사의 혼잣말']);
+  assert.deepEqual(readTitle('굿 플레이스 (The Good Place)').titles, ['굿 플레이스', 'The Good Place']);
+});
+
+test('방송한 정규 회차만 시즌별로 남기고, 길이를 모르면 버린다', () => {
+  const episode = (season, airdate, runtime) => ({ season, airdate, runtime });
+  const show = { averageRuntime: 50, _embedded: { episodes: [episode(1, '2026-01-01', 60), episode(1, '2026-01-02', null), episode(2, '2099-01-01', 60)] } };
+  assert.deepEqual(seasonsOf(show, '2026-12-29'), [{ n: 1, minutes: [60, 50] }]);
+  assert.deepEqual(seasonsOf({ _embedded: { episodes: [episode(1, '2026-01-01', null)] } }, '2026-12-29'), []);
+});
+
+test('분야의 언어와 형식이 맞는 작품만 잇는다', () => {
+  assert.equal(allowed({ languages: ['Japanese'], type: 'Animation' }, { language: 'Japanese', type: 'Scripted' }), false);
+  assert.equal(allowed({ not: ['Korean'] }, { language: 'English', type: 'Scripted' }), true);
+});
+
+test('위키데이터에 없으면 TVmaze에서 별칭이 정확히 같은 것만 받는다', async () => {
+  const show = { id: 7, name: 'Unnatural', language: 'Korean', status: 'Ended', premiered: '2026-01-01', url: 'u', network: {} };
+  const replies = (url) => {
+    if (url.includes('wikidata')) return { results: { bindings: [] } };
+    if (url.includes('/search/')) return [{ show }];
+    if (url.includes('/akas')) return [{ name: '언내추럴' }];
+    return { ...show, _embedded: { episodes: [{ season: 1, airdate: '2026-01-01', runtime: 60 }] } };
   };
-  replies.questions = { questions: [] };
-  const client = { get: async (path) => replies[path.split('/').at(-1)] };
-  const config = { categories: ['coffee'], topBrands: 10, mentionThreshold: 0.2, rankMove: 3 };
-  const result = await collect(client, config, () => {});
-
-  assert.deepEqual(result.categories[0].brands, [{ id: 'e1', rank: 1, previousRank: null, agree: 1 }]);
-  assert.equal(result.categories[0].models, 2);
-  assert.deepEqual(result.brands.e1.sourceTypes, [['media', 75], ['shopping', 25]]);
-  assert.equal(result.brands.e1.officialShare, 25);
-  assert.equal(result.brands.e1.description, '원두를 볶는 곳');
-  assert.equal(result.brands.e1.site, 'mochalab.example');
+  const shows = createShows({ fetchImpl: async (url) => json(200, replies(url)), wait: async () => {}, today: '2026-12-29' });
+  const rule = { languages: ['Korean'] };
+  const found = await shows.match([{ name: '언내추럴', rule }, { name: '언내추', rule }]);
+  assert.deepEqual([...found.keys()], ['언내추럴']);
+  assert.equal(found.get('언내추럴').aired, true);
 });
 
-test('공용 플랫폼 주소는 공식 사이트 비중을 계산하지 않는다', () => {
-  const sources = [{ domain: 'blog.naver.com', type: 'social', answers: 2 }];
-  assert.equal(summarizeSources(sources, 'https://blog.naver.com/somebrand').officialShare, null);
+test('연결이 끊기면 다시 시도한다', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    if (++calls === 1) throw new TypeError('fetch failed');
+    return json(200, String(url).includes('wikidata') ? { results: { bindings: [] } } : []);
+  };
+  const shows = createShows({ fetchImpl, wait: async () => {} });
+  assert.equal((await shows.match([{ name: '없는 작품', rule: {} }])).size, 0);
+  assert.equal(calls, 3);
 });
 
-test('괄호 이름을 나누고 막은 별칭은 뺀다', () => {
-  assert.deepEqual(
-    aliasList('모카랩 (MochaLab)', ['랩'], { aliasBlocklist: [] }),
-    ['모카랩 (MochaLab)', '모카랩', 'MochaLab'],
-  );
-  assert.deepEqual(aliasList('모카랩', ['모카'], { aliasBlocklist: ['모카'] }), ['모카랩']);
+test('답이 길이를 말했는지 알아본다', () => {
+  for (const text of ['총 16부작이에요', '8화 완결', '정주행에 약 14시간']) assert.ok(tellsLength(text), text);
+  for (const text of ['밤 11시에 시작', '2026년 방영', undefined]) assert.ok(!tellsLength(text), text);
 });
 
-test('한 번 수집이 대회 키의 하루 한도 1,000번 안에 들어온다', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
-  assert.equal(quotaNeed({ categories: ['a', 'b'], topBrands: 10 }), 36);
-  assert.ok(quotaNeed(config) <= 980, String(quotaNeed(config)));
+test('같은 작품의 다른 이름은 답 하나에서 한 번만 센다', () => {
+  const show = { id: 1, title: 'Flower of Evil', ko: null, seasons: [{ n: 1, minutes: [60] }] };
+  const answers = [[{ name: '악의 꽃', slug: 'a' }, { name: 'Flower of Evil', slug: 'b' }], [{ name: 'Flower of Evil', slug: 'b' }, { name: '넷플릭스', slug: 'n' }]];
+  const out = assemble([{ key: 'k', name: '드라마', questions: [{ slug: 'q', text: '추천', models: 2, told: 0, answers }] }], new Map([['k|악의 꽃', show], ['k|Flower of Evil', show]]));
+  assert.deepEqual(out.categories[0].questions[0].picks, [{ id: 1, count: 2 }]);
+  assert.equal(out.shows[1].name, '악의 꽃');
+  assert.equal(out.shows[1].slug, 'b');
+  assert.equal(out.unknown, 1);
+});
+
+test('한 분야가 실패해도 나머지로 자료를 만들고, 답 원문은 남기지 않는다', async () => {
+  const client = { get: async (path) => {
+    if (path.includes('bad')) throw new Error('503');
+    if (path.startsWith('/categories')) return { category: { name_ko: '드라마' }, questions: [{ slug: 'q', text: '추천', status: 'active' }] };
+    return { results: [{ question: { slug: 'q' }, week_start: '2026-12-27', responses: [{ status: 'ok', response_text: '비밀 16부작', entities: [{ id: 'x', name: '가', slug: 'ga' }] }] }] };
+  } };
+  const shows = { match: async () => new Map([['가', { id: 1, title: '가', ko: null, seasons: [{ n: 1, minutes: [60] }] }]]) };
+  const data = await collect(client, shows, { categories: [{ key: 'bad' }, { key: 'good' }] }, () => {});
+  assert.equal(data.weekStart, '2026-12-27');
+  assert.equal(data.categories[0].questions[0].told, 1);
+  assert.ok(!JSON.stringify(data).includes('비밀'));
 });
