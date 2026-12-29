@@ -105,12 +105,6 @@ test('제품은 가격비교 링크, 앱·서비스는 요금 검색 링크', ()
   assert.deepEqual(priceLinks('demo-coffee', '달빛원두'), []);
 });
 
-test('둘러보기 영수증은 고른 것을 기준으로 말한다', () => {
-  const receipt = buildReceipt(data([entry('a', 1, 1, 6), entry('c', 2, 2, 1)]), 'coffee', ['a', 'c'], { browse: true });
-  assert.equal(receipt.headline, '고른 2개 중 1개를 AI 과반이 추천해요');
-  assert.equal(receipt.partial, '고른 것만 검사했어요.');
-});
-
 test('링크 주소, 사진 설명, 출처 표시 속의 이름은 잡지 않는다', () => {
   const text = [
     '[모카랩 사진](https://images.openai.com/a?purpose=inline)',

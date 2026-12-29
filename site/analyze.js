@@ -169,7 +169,7 @@ export function lowestLink(categoryKey, name) {
   return { label: '최저가 보기', url };
 }
 
-export function buildReceipt(data, categoryKey, selectedIds, { browse = false } = {}) {
+export function buildReceipt(data, categoryKey, selectedIds) {
   const category = data.categories.find((c) => c.key === categoryKey);
   const selected = new Set(selectedIds.map(String));
   const entries = (category?.brands ?? []).filter((e) => selected.has(String(e.id)));
@@ -233,20 +233,10 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
     '가격과 조건은 어느 공식 페이지에서 확인할 수 있는지 알려줘. 모르면 모른다고 말해줘.',
   ].filter(Boolean).join('\n');
 
-  if (browse && entries.length) {
-    headline = `고른 ${entries.length}개 중 ${entries.length - minority}개를 AI 과반이 추천해요`;
-  }
-
   return {
     headline,
-    question: browse && question ? [
-      `${category.name} 중에서 비교하고 있어: ${entries.map(nameOf).join(', ')}`,
-      '각각의 장단점을 출처 링크와 함께 알려줘.',
-      '가격과 조건은 어느 공식 페이지에서 확인할 수 있는지 알려줘. 모르면 모른다고 말해줘.',
-    ].join('\n') : question,
-    partial: browse
-      ? '고른 것만 검사했어요.'
-      : `인식한 브랜드 ${entries.length}개만 검사했어요. 데이터에 없는 이름은 빠져 있어요.`,
+    question,
+    partial: `인식한 브랜드 ${entries.length}개만 검사했어요. 데이터에 없는 이름은 빠져 있어요.`,
     demo: Boolean(data.demo),
     categoryName: category?.name ?? '',
     genrank: category && !data.demo ? genrankUrl('c', category.key) : '',
@@ -255,9 +245,9 @@ export function buildReceipt(data, categoryKey, selectedIds, { browse = false } 
       { title: 'AI 동의', rows: agreement, note: `분야 답변의 ${Math.round((data.rules.mentionThreshold ?? 0.2) * 100)}% 이상에서 언급` },
       { title: '순위 변동', rows: ranks },
       {
-        title: browse ? '담지 않은 상위 후보' : '빠진 후보',
+        title: '빠진 후보',
         rows: missing,
-        empty: browse ? '상위 3개를 모두 담았어요' : '상위 3개가 모두 글에 있어요',
+        empty: '상위 3개가 모두 글에 있어요',
       },
       { title: '근거 출처', rows: sources, note: '자주 인용된 출처 기준' },
     ],

@@ -1,5 +1,5 @@
-// 찾기: 찾는 것을 쓰거나 분야를 고르면 상위 항목 카드를 보여주고, 고른 것으로 영수증을 만든다.
-import { buildReceipt, rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink, matchQuestion, genrankUrl } from './analyze.js';
+// 찾기: 찾는 것을 쓰거나 분야를 고르면 상위 항목 카드를 보여주고, 고른 것을 비교한다.
+import { rankChange, priceLinks, findBrands, findCategories, SOURCE_LABELS, lowestLink, matchQuestion, genrankUrl } from './analyze.js';
 
 const IMAGES = new Set([
   'products-electronics-audio', 'products-electronics-phones', 'products-electronics-wearables',
@@ -44,7 +44,7 @@ const source = (type, id) => {
   return box;
 };
 
-export function createBrowse(data, matcher, onReceipt) {
+export function createBrowse(data, matcher) {
   // 이름을 누르면 GenRank.com의 그 브랜드 페이지가 열린다. 주소가 없으면 글자만 둔다.
   const named = (tag, id, text, className) => {
     const node = document.createElement(tag);
@@ -121,11 +121,6 @@ export function createBrowse(data, matcher, onReceipt) {
     $('compare').replaceChildren(el('h3', `AI 비교 · ${entries.length}개`), scroll);
   }
 
-  function update() {
-    renderCompare();
-    onReceipt(key ? buildReceipt(data, key, [...picked], { browse: true }) : null);
-  }
-
   // 상품 사진은 데이터에 없어서, 직접 그린 분야 그림을 쓴다.
   function picture(key, size) {
     const img = el('img');
@@ -199,7 +194,7 @@ export function createBrowse(data, matcher, onReceipt) {
       if (box.checked) picked.add(id);
       else picked.delete(id);
       li.classList.toggle('picked', box.checked);
-      update();
+      renderCompare();
     });
     check.append(box, ' AI 비교에 담기');
     buy.append(check);
@@ -277,7 +272,6 @@ export function createBrowse(data, matcher, onReceipt) {
     sort = 'rank';
     shown = PAGE;
     asked = 0;
-    $('result').hidden = true; // 다른 분야로 가면 영수증은 접는다.
     const category = data.categories.find((c) => c.key === key);
     const ordered = [...(category?.brands ?? [])].sort(SORTS.rank);
     picked = new Set(ordered.slice(0, 3).map((e) => String(e.id)));
@@ -285,7 +279,7 @@ export function createBrowse(data, matcher, onReceipt) {
     renderQuestions();
     renderCards();
     renderCategories();
-    update();
+    renderCompare();
   }
 
   const search = () => {
@@ -347,10 +341,6 @@ export function createBrowse(data, matcher, onReceipt) {
       renderCards();
     });
   }
-  $('to-receipt').addEventListener('click', () => {
-    $('result').hidden = false;
-    $('result').scrollIntoView({ block: 'start' });
-  });
   $('more').addEventListener('click', () => {
     shown += PAGE;
     renderCards();
@@ -363,5 +353,4 @@ export function createBrowse(data, matcher, onReceipt) {
   // 분야 페이지에서 넘어온 주소(?c=분야)는 바로 연다.
   const wanted = new URLSearchParams(location.search).get('c');
   if (data.categories.some((c) => c.key === wanted)) choose(wanted);
-  return { refresh: update };
 }

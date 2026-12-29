@@ -180,7 +180,6 @@ function setMode(next) {
   if (mode === 'browse') {
     $('found').hidden = true;
     show(null);
-    browse?.refresh();
   } else {
     analyze();
   }
@@ -286,13 +285,7 @@ try {
   $('demo-banner').hidden = !data.demo;
   $('category-list').replaceChildren(...data.categories.map((c) => item(c.name)));
   $('example').disabled = false;
-  // 찾기 화면의 영수증은 "영수증 보기"를 누른 뒤에만 보인다. 펼친 뒤에는 고른 것이 바뀌면 따라 바뀐다.
-  browse = createBrowse(data, matcher, (next) => {
-    if (mode !== 'browse') return;
-    const open = !$('result').hidden;
-    show(next);
-    $('result').hidden = !next || !open;
-  });
+  browse = createBrowse(data, matcher);
   setMode(mode);
 } catch {
   $('status').textContent = '데이터를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
